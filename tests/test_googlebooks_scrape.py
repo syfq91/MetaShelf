@@ -202,3 +202,53 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
                 assert cm_meta.writers == ["Frank Herbert"]
 
         asyncio.run(_verify_db())
+
+
+@respx.mock
+def test_google_books_search_error_returns_banner_not_500(tmp_path: Path) -> None:
+    ebooks_dir = tmp_path / "ebooks"
+    ebooks_dir.mkdir()
+    _make_epub(ebooks_dir / "Local Book.epub")
+
+    respx.get("https://www.googleapis.com/books/v1/volumes").mock(
+        return_value=httpx.Response(400, json={"error": {"message": "Invalid query"}})
+    )
+
+    app = create_app(settings=Settings(config_dir=tmp_path / "config"))
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/settings/libraries",
+                data={
+                    "name": "Books",
+                    "lib_type": LibraryType.EBOOK.value,
+                    "root_path": str(ebooks_dir),
+                },
+            ).status_code
+            == 200
+        )
+
+        import asyncio
+
+        from sqlalchemy import select
+
+        from metashelf.db.models import Item, Library
+        from metashelf.scanner.ebook import scan_ebook_library
+
+        async def _scan() -> int:
+            async with app.state.session_factory() as session:
+                lib = await session.scalar(select(Library))
+                assert lib is not None
+                await scan_ebook_library(session, lib)
+                ebook = await session.scalar(select(Item).where(Item.kind == ItemKind.EBOOK.value))
+                assert ebook is not None
+                return ebook.id
+
+        ebook_id = asyncio.run(_scan())
+
+        r_search = client.post(
+            f"/ebooks/{ebook_id}/scrape/search",
+            data={"title": "Dune", "author": "", "isbn": ""},
+        )
+        assert r_search.status_code == 200
+        assert "Google Books request failed" in r_search.text

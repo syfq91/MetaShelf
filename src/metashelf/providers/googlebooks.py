@@ -78,13 +78,20 @@ class GoogleBooksProvider:
         if self._api_key:
             full_params["key"] = self._api_key
 
-        resp = await self._http.get(
-            f"{GB_API_BASE}{path}",
-            params=full_params,
-            timeout=15.0,
-        )
-        resp.raise_for_status()
-        data = resp.json()
+        try:
+            resp = await self._http.get(
+                f"{GB_API_BASE}{path}",
+                params=full_params,
+                timeout=15.0,
+            )
+            if resp.status_code == 401:
+                raise ProviderError("Google Books API key was rejected (HTTP 401).")
+            resp.raise_for_status()
+            data = resp.json()
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"Google Books request failed for {path}: {exc}") from exc
+        except ValueError as exc:
+            raise ProviderError(f"Google Books returned invalid JSON for {path}") from exc
         if not isinstance(data, dict):
             raise ProviderError(f"Unexpected Google Books response for {path}")
         if self._cache is not None:
