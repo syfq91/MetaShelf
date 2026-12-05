@@ -18,6 +18,7 @@ from metashelf.services.googlebooks_scrape import (
     get_google_books_provider,
     save_googlebooks_cover,
 )
+from metashelf.services.grouping import folder_group_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
@@ -47,12 +48,14 @@ async def _comic_detail_context(
     }
 
 
-def _group_by_series(items: list[Item]) -> list[tuple[str, list[tuple[Item, ComicMetadata]]]]:
+def _group_comics_by_folder(
+    items: list[Item],
+) -> list[tuple[str, list[tuple[Item, ComicMetadata]]]]:
     groups: dict[str, list[tuple[Item, ComicMetadata]]] = {}
     for item in items:
         meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
-        series_name = meta.series or "Ungrouped"
-        groups.setdefault(series_name, []).append((item, meta))
+        group_name = folder_group_name(item.rel_path)
+        groups.setdefault(group_name, []).append((item, meta))
     return sorted(groups.items(), key=lambda pair: pair[0].lower())
 
 
@@ -70,7 +73,7 @@ async def comics_index(
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
     items = list((await session.execute(stmt.order_by(Item.rel_path.asc()))).scalars().all())
-    series_groups = _group_by_series(items)
+    series_groups = _group_comics_by_folder(items)
 
     selected_item: Item | None = None
     if selected_id is not None:

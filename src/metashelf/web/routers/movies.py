@@ -27,6 +27,7 @@ from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.movie import find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
 from metashelf.services.batch import execute_batch_action
+from metashelf.services.grouping import group_items_by_folder
 from metashelf.services.movie_save import (
     resolve_movie_artwork_target,
     revert_movie_from_disk,
@@ -152,6 +153,7 @@ async def movies_index(
     stmt = _build_movie_query(q=q, flt=flt, sort=sort).limit(PAGE_SIZE)
     items = list((await session.execute(stmt)).scalars().all())
     art_by_item = await _load_artwork_map(session, [i.id for i in items])
+    item_groups = group_items_by_folder(items)
 
     selected_item: Item | None = None
     if selected_id is not None:
@@ -170,6 +172,7 @@ async def movies_index(
             "flt": flt,
             "sort": sort,
             "items": items,
+            "item_groups": item_groups,
             "art_by_item": art_by_item,
             "page": 1,
             "has_more": len(items) == PAGE_SIZE,
@@ -226,11 +229,13 @@ async def movies_list_fragment(
     stmt = _build_movie_query(q=q, flt=flt, sort=sort).offset(offset).limit(PAGE_SIZE)
     items = list((await session.execute(stmt)).scalars().all())
     art_by_item = await _load_artwork_map(session, [i.id for i in items])
+    item_groups = group_items_by_folder(items)
     return render_template(
         request,
         "movies/_list.html",
         {
             "items": items,
+            "item_groups": item_groups,
             "art_by_item": art_by_item,
             "q": q,
             "flt": flt,

@@ -1,31 +1,58 @@
-{% for item in items %}
-  {% set art = art_by_item.get(item.id, {}) %}
-  <div class="px-3 py-2 hover:bg-base-200 cursor-pointer flex items-center justify-between gap-2 {% if selected_item and selected_item.id == item.id or selected_id == item.id %}bg-base-200 border-l-4 border-primary{% endif %}"
-       data-movie-row
-       tabindex="0"
-       hx-get="{{ base_url }}/movies/{{ item.id }}"
-       hx-target="#movie-detail-pane"
-       hx-swap="innerHTML">
-    <div class="flex items-center gap-2 min-w-0">
-      <input type="checkbox"
-             name="item_ids"
-             value="{{ item.id }}"
-             class="checkbox checkbox-xs flex-shrink-0"
-             onclick="event.stopPropagation()"
-             aria-label="Select {{ item.title or item.rel_path }}" />
-      <div class="min-w-0">
-      <div class="font-medium text-sm truncate">{{ item.title or item.rel_path }}</div>
-      <div class="text-xs opacity-60 flex items-center gap-2">
-        <span>{{ item.year or "—" }}</span>
-        <span class="badge badge-xs {% if item.state == 'complete' %}badge-success{% elif item.state == 'matched' %}badge-info{% elif item.state == 'dirty' %}badge-warning{% elif item.state == 'error' %}badge-error{% else %}badge-ghost{% endif %}">
-          {{ item.state }}
-        </span>
-      </div>
+{% for group_name, group_items in item_groups %}
+  {% set group_id = loop.index %}
+  {% set ns = namespace(expanded=false) %}
+  {% for item in group_items %}
+    {% if selected_item and selected_item.id == item.id or selected_id == item.id %}{% set ns.expanded = true %}{% endif %}
+  {% endfor %}
+  <div class="movie-folder-group">
+    <div class="px-3 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5"
+         data-folder-toggle
+         onclick="toggleMovieFolder('movie-folder-{{ group_id }}', this)">
+      <button type="button"
+              aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
+              aria-controls="movie-folder-{{ group_id }}"
+              aria-label="Toggle {{ group_name }}"
+              class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75">
+        {{ '▾' if ns.expanded else '▸' }}
+      </button>
+      <div class="min-w-0 flex-1">
+        <div class="font-semibold text-sm truncate">{{ group_name }}</div>
+        <div class="text-xs opacity-70">{{ group_items | length }} {{ 'item' if group_items | length == 1 else 'items' }}</div>
       </div>
     </div>
-    <div class="flex items-center gap-1 flex-shrink-0 text-xs">
-      <span title="Poster" class="badge badge-xs {% if 'poster' in art %}badge-success{% else %}badge-ghost opacity-40{% endif %}">P</span>
-      <span title="Fanart" class="badge badge-xs {% if 'fanart' in art %}badge-success{% else %}badge-ghost opacity-40{% endif %}">F</span>
+
+    <div id="movie-folder-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+      {% for item in group_items %}
+      {% set art = art_by_item.get(item.id, {}) %}
+      <div class="pl-8 pr-3 py-2 hover:bg-base-200 cursor-pointer flex items-center justify-between gap-2 {% if selected_item and selected_item.id == item.id or selected_id == item.id %}bg-base-200 border-l-4 border-primary{% endif %}"
+           data-movie-row
+           tabindex="0"
+           hx-get="{{ base_url }}/movies/{{ item.id }}"
+           hx-target="#movie-detail-pane"
+           hx-swap="innerHTML">
+        <div class="flex items-center gap-2 min-w-0">
+          <input type="checkbox"
+                 name="item_ids"
+                 value="{{ item.id }}"
+                 class="checkbox checkbox-xs flex-shrink-0"
+                 onclick="event.stopPropagation()"
+                 aria-label="Select {{ item.title or item.rel_path }}" />
+          <div class="min-w-0">
+          <div class="font-medium text-sm truncate">{{ item.title or item.rel_path }}</div>
+          <div class="text-xs opacity-60 flex items-center gap-2">
+            <span>{{ item.year or "—" }}</span>
+            <span class="badge badge-xs {% if item.state == 'complete' %}badge-success{% elif item.state == 'matched' %}badge-info{% elif item.state == 'dirty' %}badge-warning{% elif item.state == 'error' %}badge-error{% else %}badge-ghost{% endif %}">
+              {{ item.state }}
+            </span>
+          </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 flex-shrink-0 text-xs">
+          <span title="Poster" class="badge badge-xs {% if 'poster' in art %}badge-success{% else %}badge-ghost opacity-40{% endif %}">P</span>
+          <span title="Fanart" class="badge badge-xs {% if 'fanart' in art %}badge-success{% else %}badge-ghost opacity-40{% endif %}">F</span>
+        </div>
+      </div>
+      {% endfor %}
     </div>
   </div>
 {% else %}

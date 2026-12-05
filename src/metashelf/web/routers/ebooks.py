@@ -18,6 +18,7 @@ from metashelf.services.googlebooks_scrape import (
     get_google_books_provider,
     save_googlebooks_cover,
 )
+from metashelf.services.grouping import folder_group_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.opf_ebook import write_opf
@@ -47,11 +48,13 @@ async def _ebook_detail_context(
     }
 
 
-def _group_ebooks(items: list[Item]) -> list[tuple[str, list[tuple[Item, EbookMetadata]]]]:
+def _group_ebooks_by_folder(
+    items: list[Item],
+) -> list[tuple[str, list[tuple[Item, EbookMetadata]]]]:
     groups: dict[str, list[tuple[Item, EbookMetadata]]] = {}
     for item in items:
         meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
-        group_name = meta.series or (meta.authors[0] if meta.authors else "Ungrouped")
+        group_name = folder_group_name(item.rel_path)
         groups.setdefault(group_name, []).append((item, meta))
     return sorted(groups.items(), key=lambda pair: pair[0].lower())
 
@@ -70,7 +73,7 @@ async def ebooks_index(
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
     items = list((await session.execute(stmt.order_by(Item.title.asc()))).scalars().all())
-    ebook_groups = _group_ebooks(items)
+    ebook_groups = _group_ebooks_by_folder(items)
 
     selected_item: Item | None = None
     if selected_id is not None:

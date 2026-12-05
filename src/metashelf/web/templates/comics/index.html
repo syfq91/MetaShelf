@@ -23,39 +23,39 @@
 
 {% block content %}
 <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-y-auto lg:overflow-hidden">
-  <!-- 2nd Column: Series -> Issues Tree -->
+  <!-- 2nd Column: Folder -> Issues Tree -->
   <section class="w-full h-[45vh] lg:h-auto lg:w-80 xl:w-96 flex-shrink-0 border-b lg:border-b-0 lg:border-r border-base-300 bg-base-100 flex flex-col overflow-hidden">
     <div class="px-3 py-2 border-b border-base-300 flex items-center justify-between gap-2 bg-base-100">
-      <span class="font-semibold text-xs opacity-80">{{ series_groups | length }} series</span>
+      <span class="font-semibold text-xs opacity-80">{{ series_groups | length }} folders</span>
     </div>
     <div class="flex-1 overflow-y-auto divide-y divide-base-200" id="comic-list-pane">
-      {% for series_name, issues in series_groups %}
+      {% for folder_name, issues in series_groups %}
       {% set group_id = loop.index %}
       {% set ns = namespace(expanded=false) %}
       {% for it, _ in issues %}
         {% if selected_item and selected_item.id == it.id %}{% set ns.expanded = true %}{% endif %}
       {% endfor %}
-      <div data-filter-text="{{ series_name | lower }} {% for it, m in issues %}{{ (m.title or it.title) | lower }} {% endfor %}">
-        <!-- Series Row -->
+      <div data-filter-text="{{ folder_name | lower }} {% for it, m in issues %}{{ (m.title or it.title) | lower }} {% endfor %}">
+        <!-- Folder Row -->
         <div class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5"
-             onclick="toggleTreeContainer('comic-series-{{ group_id }}', document.getElementById('comic-series-toggle-{{ group_id }}'))">
+             onclick="toggleTreeContainer('comic-folder-{{ group_id }}', document.getElementById('comic-folder-toggle-{{ group_id }}'))">
           <button type="button"
-                  id="comic-series-toggle-{{ group_id }}"
+                  id="comic-folder-toggle-{{ group_id }}"
                   aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
-                  aria-controls="comic-series-{{ group_id }}"
-                  aria-label="Toggle {{ series_name }}"
+                  aria-controls="comic-folder-{{ group_id }}"
+                  aria-label="Toggle {{ folder_name }}"
                   class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
-                  onclick="event.stopPropagation(); toggleTreeContainer('comic-series-{{ group_id }}', this)">
+                  onclick="event.stopPropagation(); toggleTreeContainer('comic-folder-{{ group_id }}', this)">
             {{ '▾' if ns.expanded else '▸' }}
           </button>
           <div class="min-w-0 flex-1">
-            <div class="font-semibold text-sm truncate">{{ series_name }}</div>
+            <div class="font-semibold text-sm truncate">{{ folder_name }}</div>
             <div class="text-xs opacity-70">{{ issues | length }} {{ 'issue' if issues | length == 1 else 'issues' }}</div>
           </div>
         </div>
 
-        <!-- Issues under Series -->
-        <div id="comic-series-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+        <!-- Issues under Folder -->
+        <div id="comic-folder-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
           {% for item, meta in issues %}
           <div data-tree-node
                class="pl-8 pr-3 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == item.id %}bg-primary text-primary-content font-medium{% endif %}"

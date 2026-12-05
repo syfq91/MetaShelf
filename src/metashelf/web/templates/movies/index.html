@@ -101,4 +101,17 @@
     {% endif %}
   </section>
 </div>
+
+<script>
+  function toggleMovieFolder(containerId, row) {
+    var el = document.getElementById(containerId);
+    if (!el) return;
+    var isHidden = el.classList.toggle("hidden");
+    var btn = row ? row.querySelector("button[aria-controls]") : null;
+    if (btn) {
+      btn.textContent = isHidden ? "▸" : "▾";
+      btn.setAttribute("aria-expanded", isHidden ? "false" : "true");
+    }
+  }
+</script>
 {% endblock %}
