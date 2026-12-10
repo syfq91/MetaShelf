@@ -24,6 +24,7 @@ from metashelf.services.paths import (
 )
 from metashelf.services.settings_backup import export_settings_bundle, import_settings_bundle
 from metashelf.services.settings_store import (
+    SETTING_FANART_KEY,
     SETTING_GOOGLE_BOOKS_KEY,
     SETTING_LANGUAGE,
     SETTING_MOVIE_NAMING,
@@ -60,6 +61,7 @@ async def settings_page(
     google_books_key = await get_setting_value(
         session, SETTING_GOOGLE_BOOKS_KEY, settings.google_books_api_key
     )
+    fanart_key = await get_setting_value(session, SETTING_FANART_KEY, settings.fanart_api_key)
     language = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
     naming = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
     return render_template(
@@ -70,6 +72,7 @@ async def settings_page(
             "library_types": [t.value for t in LibraryType],
             "tmdb_api_key_set": bool(tmdb_key),
             "google_books_api_key_set": bool(google_books_key),
+            "fanart_api_key_set": bool(fanart_key),
             "language": language,
             "movie_naming": naming,
             **nav_ctx,
@@ -260,6 +263,7 @@ async def save_preferences(
     session: DbSession,
     tmdb_api_key: Annotated[str, Form()] = "",
     google_books_api_key: Annotated[str, Form()] = "",
+    fanart_api_key: Annotated[str, Form()] = "",
     language: Annotated[str, Form()] = "en-US",
     movie_naming: Annotated[str, Form()] = "file",
 ) -> HTMLResponse:
@@ -270,6 +274,8 @@ async def save_preferences(
         await set_setting_value(
             session, SETTING_GOOGLE_BOOKS_KEY, google_books_api_key.strip()
         )
+    if fanart_api_key.strip():
+        await set_setting_value(session, SETTING_FANART_KEY, fanart_api_key.strip())
     await set_setting_value(session, SETTING_LANGUAGE, language.strip() or "en-US")
     if movie_naming in {"file", "folder"}:
         await set_setting_value(session, SETTING_MOVIE_NAMING, movie_naming)

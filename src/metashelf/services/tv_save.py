@@ -16,6 +16,8 @@ from metashelf.domain.models import (
     SeasonMetadata,
     ShowMetadata,
 )
+from metashelf.providers.base import ProviderError
+from metashelf.providers.fanart import FanartTVProvider
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
 from metashelf.services.paths import resolve_within_root
@@ -126,6 +128,69 @@ async def save_episode_to_disk(
     return nfo_path
 
 
+FANART_FILENAME_BY_TYPE = {
+    ArtworkType.POSTER.value: "poster.jpg",
+    ArtworkType.FANART.value: "fanart.jpg",
+    ArtworkType.BANNER.value: "banner.jpg",
+    ArtworkType.LOGO.value: "logo.jpg",
+}
+
+
+async def fill_missing_show_artwork_from_fanart(
+    session: AsyncSession,
+    show_item: Item,
+    library: Library,
+    http_client: httpx.AsyncClient,
+    fanart_api_key: str,
+) -> int:
+    """Fill show artwork types TMDB didn't supply (banner/logo/poster/fanart) from fanart.tv.
+
+    Requires a TheTVDB ID (stored in provider IDs / metadata from TMDB's
+    external_ids) and a configured fanart.tv API key. Returns the number of
+    artwork files downloaded; silently no-ops when not configured.
+    """
+    if not fanart_api_key.strip():
+        return 0
+    pids: dict[str, str] = json.loads(show_item.provider_ids_json or "{}")
+    tvdb_id = pids.get("tvdb") or ShowMetadata.model_validate_json(
+        show_item.metadata_json or "{}"
+    ).tvdb_id
+    if not tvdb_id:
+        return 0
+
+    root = Path(library.root_path).resolve()
+    show_dir = resolve_within_root(show_item.rel_path, root)
+    fanart = FanartTVProvider(api_key=fanart_api_key, http_client=http_client)
+    try:
+        candidates = await fanart.artwork("show", tvdb_id)
+    except ProviderError:
+        return 0
+
+    downloaded = 0
+    for art_type, filename in FANART_FILENAME_BY_TYPE.items():
+        target = show_dir / filename
+        if target.is_file():
+            continue
+        cand = next((a for a in candidates if a.type == art_type), None)
+        if cand is None:
+            continue
+        try:
+            dl = await download_artwork(http_client, cand.url, target)
+            await _upsert_artwork_record(
+                session,
+                show_item.id,
+                art_type,
+                dl.path.relative_to(root).as_posix(),
+                cand.url,
+                dl.width,
+                dl.height,
+            )
+            downloaded += 1
+        except ArtworkDownloadError:
+            pass
+    return downloaded
+
+
 async def fetch_all_episodes_for_show(
     session: AsyncSession,
     show_item: Item,
@@ -133,6 +198,7 @@ async def fetch_all_episodes_for_show(
     provider: TMDBProvider,
     http_client: httpx.AsyncClient,
     lang: str = "en-US",
+    fanart_api_key: str = "",
 ) -> int:
     """Fetch show artwork, season posters, and all episode NFOs + thumbs for a matched show."""
     pids: dict[str, str] = json.loads(show_item.provider_ids_json or "{}")
@@ -165,6 +231,11 @@ async def fetch_all_episodes_for_show(
                 )
             except ArtworkDownloadError:
                 pass
+
+    # Fill artwork types TMDB doesn't provide (banner, logo, ...) from fanart.tv.
+    await fill_missing_show_artwork_from_fanart(
+        session, show_item, library, http_client, fanart_api_key
+    )
 
     await save_show_to_disk(session, show_item, library)
 

@@ -22,7 +22,6 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_format: str = "json"
     tmdb_api_key: str = ""
-    tvdb_api_key: str = ""
     fanart_api_key: str = ""
     google_books_api_key: str = ""
     comicvine_api_key: str = ""

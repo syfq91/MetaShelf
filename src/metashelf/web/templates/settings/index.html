@@ -75,6 +75,11 @@
                  class="input input-bordered input-sm" />
         </div>
         <div class="form-control">
+          <label class="label py-1"><span class="label-text text-xs">fanart.tv API Key {% if fanart_api_key_set %}(configured){% endif %}</span></label>
+          <input type="password" name="fanart_api_key" autocomplete="off" placeholder="Leave blank to keep current"
+                 class="input input-bordered input-sm" />
+        </div>
+        <div class="form-control">
           <label class="label py-1"><span class="label-text text-xs">Metadata Language</span></label>
           <input type="text" name="language" value="{{ language }}"
                  class="input input-bordered input-sm" />

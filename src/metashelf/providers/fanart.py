@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 
-from metashelf.domain.models import ArtworkType, NormalizedMetadata, ShowMetadata
+from metashelf.domain.models import ArtworkType, NormalizedMetadata
 from metashelf.providers.base import (
     ArtworkCandidate,
     Candidate,
@@ -43,10 +43,10 @@ class FanartTVProvider:
         return self._api_key
 
     async def search(self, _kind: str, _query: SearchQuery) -> list[Candidate]:
-        return []
+        raise ProviderError("fanart.tv only supplies artwork; use TMDB for search.")
 
     async def fetch(self, _kind: str, _provider_id: str, _lang: str = "en") -> NormalizedMetadata:
-        return ShowMetadata()
+        raise ProviderError("fanart.tv only supplies artwork; use TMDB for metadata.")
 
     async def artwork(self, kind: str, provider_id: str) -> list[ArtworkCandidate]:
         """Fetch TV artwork from fanart.tv using a TheTVDB ID."""

@@ -38,6 +38,7 @@ from metashelf.scanner.music import scan_music_library
 from metashelf.scanner.tv import scan_tv_library
 from metashelf.services.paths import resolve_within_root
 from metashelf.services.settings_store import (
+    SETTING_FANART_KEY,
     SETTING_GOOGLE_BOOKS_KEY,
     SETTING_LANGUAGE,
     SETTING_MOVIE_NAMING,
@@ -108,6 +109,7 @@ async def handle_fetch_show_episodes(
         raise ValueError(f"Library {show_item.library_id} not found")
 
     api_key = await get_setting_value(session, SETTING_TMDB_KEY, settings.tmdb_api_key)
+    fanart_key = await get_setting_value(session, SETTING_FANART_KEY, settings.fanart_api_key)
     lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
     cache = ProviderResponseCache(session)
     provider = TMDBProvider(api_key=api_key, http_client=http_client, cache=cache)
@@ -116,7 +118,9 @@ async def handle_fetch_show_episodes(
     job.progress = 0
     await session.commit()
 
-    await fetch_all_episodes_for_show(session, show_item, lib, provider, http_client, lang=lang)
+    await fetch_all_episodes_for_show(
+        session, show_item, lib, provider, http_client, lang=lang, fanart_api_key=fanart_key
+    )
     job.progress = 1
     await session.commit()
 
