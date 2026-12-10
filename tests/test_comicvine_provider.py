@@ -67,3 +67,87 @@ async def test_comicvine_volume_search_issues_and_fetch() -> None:
         arts = await cv.artwork("comic", "532724")
         assert len(arts) == 1
         assert arts[0].type == "cover"
+
+
+@respx.mock
+async def test_comicvine_fetch_maps_credits_and_volume_fields() -> None:
+    payload = {
+        "status_code": 1,
+        "results": {
+            "id": 999,
+            "name": "Some Issue",
+            "issue_number": "7",
+            "cover_date": "2021-03-04 00:00:00",
+            "description": "<p>Desc</p>",
+            "site_detail_url": "https://comicvine.gamespot.com/x/4000-999/",
+            "person_credits": [{"name": "Ann Writer", "role": "writer, cover"}],
+            "character_credits": [{"name": "Batman"}, {"name": "Robin"}],
+            "team_credits": [{"name": "Justice League"}],
+            "location_credits": [{"name": "Gotham City"}],
+            "story_arc_credits": [{"name": "Arc One"}, {"name": "Arc Two"}],
+            "associated_images": [{"original_url": "https://img.example.com/variant.jpg"}],
+            "image": {"super_url": "https://img.example.com/main.jpg"},
+            "volume": {
+                "id": 55,
+                "name": "Batman",
+                "count_of_issues": 143,
+                "format": "Comic",
+                "publisher": {"name": "DC Comics"},
+            },
+        },
+    }
+    respx.get("https://comicvine.gamespot.com/api/issue/4000-999/").mock(
+        return_value=httpx.Response(200, json=payload)
+    )
+    async with httpx.AsyncClient() as client:
+        cv = ComicVineProvider(
+            api_key="cv-key",
+            http_client=client,
+            rate_limiter=AsyncRateLimiter(calls_per_second=100.0),
+        )
+        issue = await cv.fetch("comic", "999", "en")
+        assert isinstance(issue, ComicMetadata)
+        assert issue.characters == ["Batman", "Robin"]
+        assert issue.teams == ["Justice League"]
+        assert issue.locations == ["Gotham City"]
+        assert issue.story_arc == "Arc One, Arc Two"
+        assert issue.count == 143
+        assert issue.format == "Comic"
+        assert issue.publisher == "DC Comics"
+        assert (issue.year, issue.month, issue.day) == (2021, 3, 4)
+
+        arts = await cv.artwork("comic", "999")
+        assert [a.url for a in arts] == [
+            "https://img.example.com/main.jpg",
+            "https://img.example.com/variant.jpg",
+        ]
+
+
+@respx.mock
+async def test_comicvine_list_volume_issues_paginates() -> None:
+    def make_page(start: int, count: int, total: int) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "status_code": 1,
+                "number_of_total_results": total,
+                "results": [
+                    {"id": start + i, "issue_number": str(start + i), "name": "", "cover_date": ""}
+                    for i in range(count)
+                ],
+            },
+        )
+
+    route = respx.get("https://comicvine.gamespot.com/api/issues/")
+    route.side_effect = [make_page(1, 100, 101), make_page(101, 1, 101)]
+
+    async with httpx.AsyncClient() as client:
+        cv = ComicVineProvider(
+            api_key="cv-key",
+            http_client=client,
+            rate_limiter=AsyncRateLimiter(calls_per_second=100.0),
+        )
+        issues = await cv.list_volume_issues("91273")
+        assert len(issues) == 101
+        assert issues[-1].number == "101"
+        assert route.calls[1].request.url.params["offset"] == "100"

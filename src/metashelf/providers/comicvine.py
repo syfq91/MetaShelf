@@ -29,14 +29,27 @@ def _strip_html(raw: str | None) -> str:
     return " ".join(_HTML_TAG_RE.sub(" ", raw).split())
 
 
+def _credit_names(raw: dict[str, Any], key: str) -> list[str]:
+    """Extract deduped ``name`` values from a Comic Vine credit list."""
+    names: list[str] = []
+    for entry in raw.get(key) or []:
+        if isinstance(entry, dict) and entry.get("name"):
+            name = str(entry["name"])
+            if name not in names:
+                names.append(name)
+    return names
+
+
+_COVER_DATE_RE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+
+
 def _parse_date_parts(cover_date: str | None) -> tuple[int | None, int | None, int | None]:
     if not cover_date:
         return None, None, None
-    parts = cover_date.split("-")
-    year = int(parts[0]) if len(parts) >= 1 and parts[0].isdigit() else None
-    month = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else None
-    day = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else None
-    return year, month, day
+    m = _COVER_DATE_RE.search(cover_date)
+    if not m:
+        return None, None, None
+    return int(m.group(1)), int(m.group(2)), int(m.group(3))
 
 
 @dataclass
@@ -139,31 +152,41 @@ class ComicVineProvider:
                     extra={
                         "publisher": str(pub),
                         "issue_count": str(raw.get("count_of_issues") or 0),
+                        "format": str(raw.get("format") or ""),
                     },
                 )
             )
         return candidates
 
     async def list_volume_issues(self, volume_id: str) -> list[VolumeIssueSummary]:
-        """List issues belonging to a Comic Vine volume."""
-        cache_key = f"cv:volume:{volume_id}:issues"
-        data = await self._get_json(
-            "/issues/",
-            {"filter": f"volume:{volume_id}", "limit": "100"},
-            cache_key,
-        )
+        """List issues belonging to a Comic Vine volume, paging past the 100-result cap."""
         issues: list[VolumeIssueSummary] = []
-        for raw in data.get("results", []):
-            if not isinstance(raw, dict) or "id" not in raw:
-                continue
-            issues.append(
-                VolumeIssueSummary(
-                    issue_id=str(raw["id"]),
-                    number=str(raw.get("issue_number") or ""),
-                    title=str(raw.get("name") or ""),
-                    cover_date=str(raw.get("cover_date") or ""),
-                )
+        offset = 0
+        while True:
+            cache_key = f"cv:volume:{volume_id}:issues:{offset}"
+            data = await self._get_json(
+                "/issues/",
+                {"filter": f"volume:{volume_id}", "limit": "100", "offset": str(offset)},
+                cache_key,
             )
+            results = data.get("results") or []
+            for raw in results:
+                if not isinstance(raw, dict) or "id" not in raw:
+                    continue
+                issues.append(
+                    VolumeIssueSummary(
+                        issue_id=str(raw["id"]),
+                        number=str(raw.get("issue_number") or ""),
+                        title=str(raw.get("name") or ""),
+                        cover_date=str(raw.get("cover_date") or ""),
+                    )
+                )
+            total = data.get("number_of_total_results")
+            offset += len(results)
+            if not results or len(results) < 100:
+                break
+            if isinstance(total, int) and offset >= total:
+                break
         return issues
 
     async def fetch(
@@ -215,10 +238,13 @@ class ComicVineProvider:
 
         vol = raw.get("volume") or {}
         year, month, day = _parse_date_parts(raw.get("cover_date"))
+        vol_count_raw = vol.get("count_of_issues")
+        publisher_obj = vol.get("publisher") or {}
         return ComicMetadata(
             title=str(raw.get("name") or ""),
             series=str(vol.get("name") or ""),
             number=str(raw.get("issue_number") or ""),
+            count=int(vol_count_raw) if isinstance(vol_count_raw, int) else None,
             year=year,
             month=month,
             day=day,
@@ -231,6 +257,12 @@ class ComicVineProvider:
             letterers=letterers,
             cover_artists=cover_artists,
             editors=editors,
+            publisher=str(publisher_obj.get("name") or ""),
+            format=str(vol.get("format") or ""),
+            characters=_credit_names(raw, "character_credits"),
+            teams=_credit_names(raw, "team_credits"),
+            locations=_credit_names(raw, "location_credits"),
+            story_arc=", ".join(_credit_names(raw, "story_arc_credits")),
             web=str(raw.get("site_detail_url") or ""),
             comicvine_volume_id=str(vol.get("id") or ""),
             comicvine_issue_id=str(raw.get("id") or provider_id),
@@ -244,12 +276,25 @@ class ComicVineProvider:
         raw = data.get("results") or {}
         img = raw.get("image") or {}
         url = img.get("super_url") or img.get("medium_url")
-        if not url:
-            return []
-        return [
-            ArtworkCandidate(
-                type=ArtworkType.COVER.value,
-                url=str(url),
-                thumb_url=str(img.get("medium_url") or url),
+        candidates: list[ArtworkCandidate] = []
+        seen: set[str] = set()
+        if url:
+            candidates.append(
+                ArtworkCandidate(
+                    type=ArtworkType.COVER.value,
+                    url=str(url),
+                    thumb_url=str(img.get("medium_url") or url),
+                )
             )
-        ]
+            seen.add(str(url))
+        # Alternate covers (variants) follow the primary cover.
+        for alt in raw.get("associated_images") or []:
+            if not isinstance(alt, dict):
+                continue
+            alt_url = str(alt.get("original_url") or alt.get("super_url") or "")
+            if alt_url and alt_url not in seen:
+                candidates.append(
+                    ArtworkCandidate(type=ArtworkType.COVER.value, url=alt_url)
+                )
+                seen.add(alt_url)
+        return candidates
