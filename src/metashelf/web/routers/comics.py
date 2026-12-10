@@ -144,10 +144,22 @@ async def comic_edit(
     number: Annotated[str, Form()] = "",
     volume: Annotated[str, Form()] = "",
     year: Annotated[str, Form()] = "",
+    month: Annotated[str, Form()] = "",
+    day: Annotated[str, Form()] = "",
+    count: Annotated[str, Form()] = "",
     publisher: Annotated[str, Form()] = "",
+    imprint: Annotated[str, Form()] = "",
     writers: Annotated[str, Form()] = "",
     artists: Annotated[str, Form()] = "",
+    characters: Annotated[str, Form()] = "",
+    teams: Annotated[str, Form()] = "",
+    locations: Annotated[str, Form()] = "",
+    story_arc: Annotated[str, Form()] = "",
+    series_group: Annotated[str, Form()] = "",
+    language_iso: Annotated[str, Form()] = "",
+    comic_format: Annotated[str, Form(alias="format")] = "",
     summary: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     item = await session.get(Item, item_id)
     if item is None or item.kind != ItemKind.COMIC.value:
@@ -159,11 +171,23 @@ async def comic_edit(
     meta.number = number.strip()
     meta.volume = int(volume.strip()) if volume.strip().isdigit() else None
     meta.year = int(year.strip()) if year.strip().isdigit() else None
+    meta.month = int(month.strip()) if month.strip().isdigit() else None
+    meta.day = int(day.strip()) if day.strip().isdigit() else None
+    meta.count = int(count.strip()) if count.strip().isdigit() else None
     meta.publisher = publisher.strip()
+    meta.imprint = imprint.strip()
     meta.writers = _split_csv(writers)
     meta.artists = _split_csv(artists)
     meta.pencillers = meta.artists
+    meta.characters = _split_csv(characters)
+    meta.teams = _split_csv(teams)
+    meta.locations = _split_csv(locations)
+    meta.story_arc = story_arc.strip()
+    meta.series_group = series_group.strip()
+    meta.language_iso = language_iso.strip()
+    meta.format = comic_format.strip()
     meta.summary = summary.strip()
+    meta.notes = notes.strip()
 
     item.title = meta.title or f"{meta.series} #{meta.number}".strip()
     item.year = meta.year

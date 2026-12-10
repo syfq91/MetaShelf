@@ -52,9 +52,27 @@
             <input type="text" name="year" value="{{ meta.year or '' }}" class="input input-bordered input-sm w-full" />
           </div>
         </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs opacity-70">Month</label>
+            <input type="text" name="month" value="{{ meta.month or '' }}" class="input input-bordered input-sm w-full" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs opacity-70">Day</label>
+            <input type="text" name="day" value="{{ meta.day or '' }}" class="input input-bordered input-sm w-full" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs opacity-70">Count</label>
+            <input type="text" name="count" value="{{ meta.count or '' }}" class="input input-bordered input-sm w-full" />
+          </div>
+        </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs opacity-70">Publisher</label>
           <input type="text" name="publisher" value="{{ meta.publisher }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Imprint</label>
+          <input type="text" name="imprint" value="{{ meta.imprint }}" class="input input-bordered input-sm w-full" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs opacity-70">Writers (comma-separated)</label>
@@ -64,10 +82,42 @@
           <label class="text-xs opacity-70">Artists (comma-separated)</label>
           <input type="text" name="artists" value="{{ meta.artists | join(', ') }}" class="input input-bordered input-sm w-full" />
         </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Characters (comma-separated)</label>
+          <input type="text" name="characters" value="{{ meta.characters | join(', ') }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Teams (comma-separated)</label>
+          <input type="text" name="teams" value="{{ meta.teams | join(', ') }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Locations (comma-separated)</label>
+          <input type="text" name="locations" value="{{ meta.locations | join(', ') }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Story Arc</label>
+          <input type="text" name="story_arc" value="{{ meta.story_arc }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Series Group</label>
+          <input type="text" name="series_group" value="{{ meta.series_group }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Language (ISO)</label>
+          <input type="text" name="language_iso" value="{{ meta.language_iso }}" class="input input-bordered input-sm w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70">Format</label>
+          <input type="text" name="format" value="{{ meta.format }}" class="input input-bordered input-sm w-full" />
+        </div>
       </div>
       <div class="flex flex-col gap-1">
         <label class="text-xs opacity-70">Summary</label>
         <textarea name="summary" rows="5" class="textarea textarea-bordered textarea-sm w-full">{{ meta.summary }}</textarea>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs opacity-70">Notes</label>
+        <textarea name="notes" rows="2" class="textarea textarea-bordered textarea-sm w-full">{{ meta.notes }}</textarea>
       </div>
       <button type="submit" class="btn btn-primary btn-sm">Apply Edits</button>
     </form>

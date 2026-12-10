@@ -264,3 +264,72 @@ async def test_volume_scoring_prefers_format_match(tmp_path: Path) -> None:
             assert json.loads(item.provider_ids_json)["comicvine_volume"] == "2"
     finally:
         await engine.dispose()
+
+
+async def test_comic_detail_edit_persists_extended_fields(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from metashelf.config import Settings
+    from metashelf.main import create_app
+
+    cover = _pattern_bytes()
+    engine, _sf, root = await _setup_library(tmp_path, "Batman #001 (2016).cbz", cover, None)
+    await engine.dispose()
+
+    app = create_app(settings=Settings(config_dir=tmp_path / "appconfig"))
+    with TestClient(app) as client:
+        async with app.state.session_factory() as session:
+            lib = Library(name="Comics", type="comic", root_path=str(root))
+            session.add(lib)
+            await session.commit()
+            await scan_comic_library(session, lib)
+            item = (await session.execute(select(Item))).scalar_one()
+            item_id = item.id
+
+        r = client.get(f"/comics/{item_id}")
+        assert r.status_code == 200
+        assert 'name="story_arc"' in r.text
+        assert 'name="characters"' in r.text
+        assert 'name="imprint"' in r.text
+
+        r = client.post(
+            f"/comics/{item_id}/edit",
+            data={
+                "title": "T",
+                "series": "Batman",
+                "number": "1",
+                "volume": "",
+                "year": "2016",
+                "month": "9",
+                "day": "15",
+                "count": "12",
+                "publisher": "DC",
+                "imprint": "Vertigo",
+                "writers": "",
+                "artists": "",
+                "characters": "Batman, Robin",
+                "teams": "Justice League",
+                "locations": "Gotham City",
+                "story_arc": "I Am Gotham",
+                "series_group": "Batman (2016)",
+                "language_iso": "en",
+                "format": "Comic",
+                "summary": "S",
+                "notes": "N",
+            },
+        )
+        assert r.status_code == 200
+        assert "I Am Gotham" in r.text
+
+        async with app.state.session_factory() as session:
+            item = await session.get(Item, item_id)
+            assert item is not None
+            from metashelf.domain.models import ComicMetadata
+
+            meta = ComicMetadata.model_validate_json(item.metadata_json)
+            assert meta.imprint == "Vertigo"
+            assert meta.story_arc == "I Am Gotham"
+            assert meta.characters == ["Batman", "Robin"]
+            assert meta.count == 12
+            assert (meta.month, meta.day) == (9, 15)
+            assert meta.notes == "N"
