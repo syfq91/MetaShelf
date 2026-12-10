@@ -60,3 +60,32 @@ async def test_download_artwork_rejects_ssrf_local_url(tmp_path: Path) -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(ArtworkDownloadError):
             await download_artwork(client, "http://127.0.0.1:8080/secret.jpg", tmp_path / "p.jpg")
+
+
+@respx.mock
+async def test_download_artwork_refuses_redirect_to_private_host(tmp_path: Path) -> None:
+    url = "https://image.tmdb.org/t/p/original/poster.jpg"
+    respx.get(url).mock(
+        return_value=httpx.Response(302, headers={"location": "http://127.0.0.1:8080/x.jpg"})
+    )
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(ArtworkDownloadError):
+            await download_artwork(client, url, tmp_path / "poster.jpg", allow_redirects=True)
+
+
+@respx.mock
+async def test_download_artwork_follows_validated_redirect(tmp_path: Path) -> None:
+    img_bytes = _make_jpeg_bytes(10, 10)
+    start = "https://image.tmdb.org/t/p/original/poster.jpg"
+    final = "https://cdn.example.com/poster.jpg"
+    respx.get(start).mock(return_value=httpx.Response(302, headers={"location": final}))
+    respx.get(final).mock(
+        return_value=httpx.Response(
+            200, content=img_bytes, headers={"content-type": "image/jpeg"}
+        )
+    )
+    target = tmp_path / "poster.jpg"
+    async with httpx.AsyncClient() as client:
+        info = await download_artwork(client, start, target, allow_redirects=True)
+    assert info.width == 10
+    assert target.read_bytes() == img_bytes

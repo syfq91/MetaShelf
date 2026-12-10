@@ -1,4 +1,6 @@
 """Background job handlers."""
+
+import asyncio
 import hashlib
 import logging
 from pathlib import Path
@@ -167,7 +169,7 @@ async def handle_fetch_subtitles(
         if await _job_is_cancelled(session, job):
             return
         video_path = resolve_within_root(item.rel_path, root)
-        movie_hash = compute_opensubtitles_hash(video_path)
+        movie_hash = await asyncio.to_thread(compute_opensubtitles_hash, video_path)
 
         if item.kind == ItemKind.MOVIE.value:
             m_meta = MovieMetadata.model_validate_json(item.metadata_json or "{}")
