@@ -1,0 +1,55 @@
+      {% for folder_name, books in ebook_groups %}
+      {% set group_id = loop.index %}
+      {% set ns = namespace(expanded=false) %}
+      {% for b, _ in books %}
+        {% if selected_item and selected_item.id == b.id %}{% set ns.expanded = true %}{% endif %}
+      {% endfor %}
+      <div data-filter-text="{{ folder_name | lower }} {% for b, _ in books %}{{ b.title | lower }} {% endfor %}">
+        <!-- Folder Title Row -->
+        <div class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5"
+             onclick="toggleTreeContainer('ebook-group-{{ page }}-{{ group_id }}', document.getElementById('ebook-group-toggle-{{ page }}-{{ group_id }}'))">
+          <button type="button"
+                  id="ebook-group-toggle-{{ page }}-{{ group_id }}"
+                  aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
+                  aria-controls="ebook-group-{{ page }}-{{ group_id }}"
+                  aria-label="Toggle {{ folder_name }}"
+                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  onclick="event.stopPropagation(); toggleTreeContainer('ebook-group-{{ page }}-{{ group_id }}', this)">
+            {{ '▾' if ns.expanded else '▸' }}
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate">{{ folder_name }}</div>
+            <div class="text-xs opacity-70">{{ books | length }} {{ 'book' if books | length == 1 else 'books' }}</div>
+          </div>
+        </div>
+
+        <!-- Books under Folder -->
+        <div id="ebook-group-{{ page }}-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+          {% for item, meta in books %}
+          <div data-tree-node
+               class="pl-8 pr-3 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == item.id %}bg-primary text-primary-content font-medium{% endif %}"
+               hx-get="{{ base_url }}/ebooks/{{ item.id }}"
+               hx-target="#ebook-detail-pane"
+               hx-swap="innerHTML"
+               onclick="selectTreeNode('#ebook-list-pane', this)">
+            {% if meta.series_index %}
+            <span class="font-mono text-[11px] opacity-75 flex-shrink-0">#{{ meta.series_index }}</span>
+            {% endif %}
+            <span class="truncate flex-1">{{ meta.title or item.title }}</span>
+            <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {% if item.state == 'matched' %}bg-success{% elif item.state == 'dirty' %}bg-warning{% elif item.state == 'error' %}bg-error{% else %}bg-base-content/25{% endif %}"
+                  title="{{ item.state }}"></span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="p-4 text-xs opacity-60 text-center">No ebooks scanned yet.</div>
+      {% endfor %}
+{% if has_more %}
+<div hx-get="{{ base_url }}/ebooks/list?q={{ q | urlencode }}&page={{ page + 1 }}"
+     hx-trigger="revealed"
+     hx-swap="outerHTML"
+     class="p-3 text-center text-xs opacity-60">
+  Loading more...
+</div>
+{% endif %}

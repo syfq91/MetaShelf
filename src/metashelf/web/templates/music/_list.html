@@ -1,0 +1,88 @@
+      {% for entry in artist_trees %}
+      {% set a = entry.artist %}
+      {% set artist_expanded = (artist_item and artist_item.id == a.id) %}
+      {% set artist_tr_count = namespace(val=0) %}
+      {% for alb in entry.albums %}{% set artist_tr_count.val = artist_tr_count.val + (alb.tracks | length) %}{% endfor %}
+      <div data-filter-text="{{ a.title | lower }}">
+        <!-- Artist Row -->
+        <div data-tree-node
+             class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == a.id %}bg-primary text-primary-content{% endif %}"
+             hx-get="{{ base_url }}/music/{{ a.id }}"
+             hx-target="#music-detail-pane"
+             hx-swap="innerHTML"
+             onclick="selectTreeNode('#music-list-pane', this); expandTreeContainer('music-artist-children-{{ a.id }}', 'music-artist-toggle-{{ a.id }}')">
+          <button type="button"
+                  id="music-artist-toggle-{{ a.id }}"
+                  aria-expanded="{{ 'true' if artist_expanded else 'false' }}"
+                  aria-controls="music-artist-children-{{ a.id }}"
+                  aria-label="Toggle {{ a.title }}"
+                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  onclick="event.stopPropagation(); toggleTreeContainer('music-artist-children-{{ a.id }}', this)">
+            {{ '▾' if artist_expanded else '▸' }}
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate">{{ a.title }}</div>
+            <div class="text-xs opacity-70">{{ entry.albums | length }} albums · {{ artist_tr_count.val }} tracks · {{ a.state }}</div>
+          </div>
+        </div>
+
+        <!-- Albums & Tracks under Artist -->
+        <div id="music-artist-children-{{ a.id }}" class="{% if not artist_expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+          {% for alb_entry in entry.albums %}
+          {% set alb = alb_entry.album %}
+          {% set alb_expanded = artist_expanded %}
+          <div>
+            <!-- Album Row -->
+            <div data-tree-node
+                 class="pl-6 pr-2 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == alb.id %}bg-primary text-primary-content{% endif %}"
+                 hx-get="{{ base_url }}/music/{{ alb.id }}"
+                 hx-target="#music-detail-pane"
+                 hx-swap="innerHTML"
+                 onclick="selectTreeNode('#music-list-pane', this); expandTreeContainer('music-album-children-{{ alb.id }}', 'music-album-toggle-{{ alb.id }}')">
+              <button type="button"
+                      id="music-album-toggle-{{ alb.id }}"
+                      aria-expanded="{{ 'true' if alb_expanded else 'false' }}"
+                      aria-controls="music-album-children-{{ alb.id }}"
+                      aria-label="Toggle {{ alb.title }}"
+                      class="w-4 h-4 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
+                      onclick="event.stopPropagation(); toggleTreeContainer('music-album-children-{{ alb.id }}', this)">
+                {{ '▾' if alb_expanded else '▸' }}
+              </button>
+              <span class="text-xs font-semibold opacity-85 truncate flex-1">{{ alb.title }}{% if alb.year %} ({{ alb.year }}){% endif %}</span>
+              <span class="text-[11px] opacity-60 flex-shrink-0">{{ alb_entry.tracks | length }}</span>
+            </div>
+
+            <!-- Track Rows -->
+            <div id="music-album-children-{{ alb.id }}" class="{% if not alb_expanded %}hidden{% endif %}">
+              {% for tr in alb_entry.tracks %}
+              {% set tr_item = tr.item %}
+              <div data-tree-node
+                   class="pl-11 pr-3 py-1 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == tr_item.id %}bg-primary text-primary-content font-medium{% endif %}"
+                   hx-get="{{ base_url }}/music/{{ tr_item.id }}"
+                   hx-target="#music-detail-pane"
+                   hx-swap="innerHTML"
+                   onclick="selectTreeNode('#music-list-pane', this)">
+                <span class="font-mono text-[11px] opacity-75 flex-shrink-0">{{ "%02d" | format(tr.track_number) }}</span>
+                <span class="truncate flex-1">{{ tr_item.title }}</span>
+                <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {% if tr_item.state == 'matched' %}bg-success{% elif tr_item.state == 'dirty' %}bg-warning{% elif tr_item.state == 'error' %}bg-error{% else %}bg-base-content/25{% endif %}"
+                      title="{{ tr_item.state }}"></span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}
+          <div class="pl-8 py-1.5 text-xs opacity-50">No albums</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="p-4 text-xs opacity-60 text-center">No music scanned yet.</div>
+      {% endfor %}
+{% if has_more %}
+<div hx-get="{{ base_url }}/music/list?q={{ q | urlencode }}&page={{ page + 1 }}"
+     hx-trigger="revealed"
+     hx-swap="outerHTML"
+     class="p-3 text-center text-xs opacity-60">
+  Loading more...
+</div>
+{% endif %}

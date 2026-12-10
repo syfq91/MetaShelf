@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Artwork, Item, Library, SidecarFile
@@ -27,6 +27,8 @@ from metashelf.writers.kodi_nfo_music import write_album_nfo, write_artist_nfo
 from metashelf.writers.lyrics import LyricsExistsError, find_existing_lyrics, write_lyrics_file
 
 router = APIRouter(prefix="/music", tags=["music"])
+
+PAGE_SIZE = 50
 
 
 async def _resolve_artist_for_item(session: AsyncSession, item: Item) -> Item:
@@ -191,9 +193,21 @@ async def music_index(
     stmt = select(Item).where(Item.kind == ItemKind.ARTIST.value)
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
-    artists = list((await session.execute(stmt.order_by(Item.title.asc()))).scalars().all())
+    artists_total = int(
+        (await session.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
+    )
+    artists = list(
+        (await session.execute(stmt.order_by(Item.title.asc()).limit(PAGE_SIZE))).scalars().all()
+    )
     artist_trees = await _load_artists_with_trees(session, artists)
-    total_tracks = sum(len(alb["tracks"]) for t in artist_trees for alb in t["albums"])
+    total_tracks = int(
+        (
+            await session.scalar(
+                select(func.count()).select_from(Item).where(Item.kind == ItemKind.TRACK.value)
+            )
+        )
+        or 0
+    )
 
     selected_item: Item | None = None
     if selected_id is not None:
@@ -209,10 +223,52 @@ async def music_index(
             "active_nav": "music",
             "q": q,
             "artists": artists,
+            "artists_total": artists_total,
             "artist_trees": artist_trees,
             "total_tracks": total_tracks,
+            "page": 1,
+            "has_more": len(artists) == PAGE_SIZE,
             "selected_item": selected_item,
             **nav_ctx,
+            **detail_ctx,
+        },
+    )
+
+
+@router.get("/list", response_class=HTMLResponse)
+async def music_list_fragment(
+    request: Request,
+    session: DbSession,
+    q: Annotated[str, Query()] = "",
+    page: Annotated[int, Query(ge=1)] = 1,
+    selected_id: Annotated[int | None, Query()] = None,
+) -> HTMLResponse:
+    """Return HTMX fragment with the next page of the artist tree (infinite scroll)."""
+    stmt = select(Item).where(Item.kind == ItemKind.ARTIST.value)
+    if q.strip():
+        stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
+    artists = list(
+        (
+            await session.execute(
+                stmt.order_by(Item.title.asc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    artist_trees = await _load_artists_with_trees(session, artists)
+    selected_item = await session.get(Item, selected_id) if selected_id is not None else None
+    detail_ctx = await _music_detail_context(session, selected_item) if selected_item else {}
+    return render_template(
+        request,
+        "music/_list.html",
+        {
+            "q": q,
+            "artists": artists,
+            "artist_trees": artist_trees,
+            "page": page,
+            "has_more": len(artists) == PAGE_SIZE,
+            "selected_item": selected_item,
             **detail_ctx,
         },
     )

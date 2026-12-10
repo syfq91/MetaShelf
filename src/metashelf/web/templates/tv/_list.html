@@ -1,0 +1,90 @@
+      {% for entry in show_trees %}
+      {% set s = entry.show %}
+      {% set show_expanded = (show_item and show_item.id == s.id) %}
+      {% set show_ep_count = namespace(val=0) %}
+      {% for se in entry.seasons %}{% set show_ep_count.val = show_ep_count.val + (se.episodes | length) %}{% endfor %}
+      <div class="tv-show-group">
+        <!-- Show Row -->
+        <div data-tv-node
+             class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == s.id %}bg-primary text-primary-content{% endif %}"
+             hx-get="{{ base_url }}/tv/{{ s.id }}"
+             hx-target="#tv-detail-pane"
+             hx-swap="innerHTML"
+             onclick="selectTvNode(this); expandTvContainer('tv-show-children-{{ s.id }}', 'tv-show-toggle-{{ s.id }}')">
+          <button type="button"
+                  id="tv-show-toggle-{{ s.id }}"
+                  aria-expanded="{{ 'true' if show_expanded else 'false' }}"
+                  aria-controls="tv-show-children-{{ s.id }}"
+                  aria-label="Toggle {{ s.title }}"
+                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  onclick="event.stopPropagation(); toggleTvContainer('tv-show-children-{{ s.id }}', this)">
+            {{ '▾' if show_expanded else '▸' }}
+          </button>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-sm truncate">{{ s.title }}</div>
+            <div class="text-xs opacity-70">{{ show_ep_count.val }} episodes · {{ s.year or "—" }} · {{ s.state }}</div>
+          </div>
+        </div>
+
+        <!-- Seasons & Episodes under Show -->
+        <div id="tv-show-children-{{ s.id }}" class="{% if not show_expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+          {% for se in entry.seasons %}
+          {% set season = se.season %}
+          {% set season_expanded = show_expanded %}
+          <div>
+            <!-- Season Row -->
+            <div data-tv-node
+                 class="pl-6 pr-2 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == season.id %}bg-primary text-primary-content{% endif %}"
+                 hx-get="{{ base_url }}/tv/{{ season.id }}"
+                 hx-target="#tv-detail-pane"
+                 hx-swap="innerHTML"
+                 onclick="selectTvNode(this); expandTvContainer('tv-season-children-{{ season.id }}', 'tv-season-toggle-{{ season.id }}')">
+              <button type="button"
+                      id="tv-season-toggle-{{ season.id }}"
+                      aria-expanded="{{ 'true' if season_expanded else 'false' }}"
+                      aria-controls="tv-season-children-{{ season.id }}"
+                      aria-label="Toggle {{ season.title }}"
+                      class="w-4 h-4 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
+                      onclick="event.stopPropagation(); toggleTvContainer('tv-season-children-{{ season.id }}', this)">
+                {{ '▾' if season_expanded else '▸' }}
+              </button>
+              <span class="text-xs font-semibold opacity-85 truncate flex-1">{{ season.title }}</span>
+              <span class="text-[11px] opacity-60 flex-shrink-0">{{ se.episodes | length }}</span>
+            </div>
+
+            <!-- Episode Rows -->
+            <div id="tv-season-children-{{ season.id }}" class="{% if not season_expanded %}hidden{% endif %}">
+              {% for ep in se.episodes %}
+              {% set ep_item = ep.item %}
+              <div data-tv-node
+                   class="pl-11 pr-3 py-1 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == ep_item.id %}bg-primary text-primary-content font-medium{% endif %}"
+                   hx-get="{{ base_url }}/tv/{{ ep_item.id }}"
+                   hx-target="#tv-detail-pane"
+                   hx-swap="innerHTML"
+                   onclick="selectTvNode(this)">
+                <span class="font-mono text-[11px] opacity-80 flex-shrink-0">{{ ep.code }}</span>
+                {% if ep.title %}
+                <span class="truncate flex-1">{{ ep.title }}</span>
+                {% endif %}
+                <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {% if ep_item.state == 'matched' %}bg-success{% elif ep_item.state == 'dirty' %}bg-warning{% elif ep_item.state == 'error' %}bg-error{% else %}bg-base-content/25{% endif %}"
+                      title="{{ ep_item.state }}"></span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}
+          <div class="pl-8 py-1.5 text-xs opacity-50">No episodes</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="p-4 text-xs opacity-60 text-center">No TV shows scanned yet.</div>
+      {% endfor %}
+{% if has_more %}
+<div hx-get="{{ base_url }}/tv/list?q={{ q | urlencode }}&page={{ page + 1 }}"
+     hx-trigger="revealed"
+     hx-swap="outerHTML"
+     class="p-3 text-center text-xs opacity-60">
+  Loading more...
+</div>
+{% endif %}

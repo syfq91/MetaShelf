@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
@@ -26,6 +26,8 @@ from metashelf.writers.opf_ebook import write_opf
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ebooks", tags=["ebooks"])
 
+PAGE_SIZE = 50
+
 
 @router.get("", response_class=HTMLResponse)
 async def ebooks_index(
@@ -39,7 +41,14 @@ async def ebooks_index(
     stmt = select(Item).where(Item.kind == ItemKind.EBOOK.value)
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
-    items = list((await session.execute(stmt.order_by(Item.title.asc()))).scalars().all())
+    items_total = int(
+        (await session.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
+    )
+    items = list(
+        (await session.execute(stmt.order_by(Item.title.asc()).limit(PAGE_SIZE)))
+        .scalars()
+        .all()
+    )
     ebook_groups = group_by_folder(items, EbookMetadata)
 
     selected_item: Item | None = None
@@ -57,10 +66,54 @@ async def ebooks_index(
         {
             "active_nav": "ebooks",
             "q": q,
+            "items_total": items_total,
+            "page": 1,
+            "has_more": len(items) == PAGE_SIZE,
             "items": items,
             "ebook_groups": ebook_groups,
             "selected_item": selected_item,
             **nav_ctx,
+            **detail_ctx,
+        },
+    )
+
+
+@router.get("/list", response_class=HTMLResponse)
+async def ebooks_list_fragment(
+    request: Request,
+    session: DbSession,
+    q: Annotated[str, Query()] = "",
+    page: Annotated[int, Query(ge=1)] = 1,
+    selected_id: Annotated[int | None, Query()] = None,
+) -> HTMLResponse:
+    """Return HTMX fragment with the next page of items (infinite scroll)."""
+    stmt = select(Item).where(Item.kind == ItemKind.EBOOK.value)
+    if q.strip():
+        stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
+    items = list(
+        (
+            await session.execute(
+                stmt.order_by(Item.title.asc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ebook_groups = group_by_folder(items, EbookMetadata)
+    selected_item = await session.get(Item, selected_id) if selected_id is not None else None
+    detail_ctx = (
+        await detail_context(session, selected_item, EbookMetadata) if selected_item else {}
+    )
+    return render_template(
+        request,
+        "ebooks/_list.html",
+        {
+            "q": q,
+            "items": items,
+            "ebook_groups": ebook_groups,
+            "page": page,
+            "has_more": len(items) == PAGE_SIZE,
+            "selected_item": selected_item,
             **detail_ctx,
         },
     )

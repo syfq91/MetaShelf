@@ -7,7 +7,7 @@ from typing import Annotated, Any
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Artwork, Item, Library
@@ -32,6 +32,8 @@ from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/tv", tags=["tv"])
+
+PAGE_SIZE = 50
 
 
 async def _load_show_tree(
@@ -197,9 +199,21 @@ async def tv_index(
     stmt = select(Item).where(Item.kind == ItemKind.SHOW.value)
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
-    shows = list((await session.execute(stmt.order_by(Item.title.asc()))).scalars().all())
+    shows_total = int(
+        (await session.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
+    )
+    shows = list(
+        (await session.execute(stmt.order_by(Item.title.asc()).limit(PAGE_SIZE))).scalars().all()
+    )
     show_trees = await _load_shows_with_trees(session, shows)
-    total_episodes = sum(len(se["episodes"]) for t in show_trees for se in t["seasons"])
+    total_episodes = int(
+        (
+            await session.scalar(
+                select(func.count()).select_from(Item).where(Item.kind == ItemKind.EPISODE.value)
+            )
+        )
+        or 0
+    )
 
     selected_item: Item | None = None
     if selected_id is not None:
@@ -215,10 +229,52 @@ async def tv_index(
             "active_nav": "tv",
             "q": q,
             "shows": shows,
+            "shows_total": shows_total,
             "show_trees": show_trees,
             "total_episodes": total_episodes,
+            "page": 1,
+            "has_more": len(shows) == PAGE_SIZE,
             "selected_item": selected_item,
             **nav_ctx,
+            **detail_ctx,
+        },
+    )
+
+
+@router.get("/list", response_class=HTMLResponse)
+async def tv_list_fragment(
+    request: Request,
+    session: DbSession,
+    q: Annotated[str, Query()] = "",
+    page: Annotated[int, Query(ge=1)] = 1,
+    selected_id: Annotated[int | None, Query()] = None,
+) -> HTMLResponse:
+    """Return HTMX fragment with the next page of the show tree (infinite scroll)."""
+    stmt = select(Item).where(Item.kind == ItemKind.SHOW.value)
+    if q.strip():
+        stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
+    shows = list(
+        (
+            await session.execute(
+                stmt.order_by(Item.title.asc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    show_trees = await _load_shows_with_trees(session, shows)
+    selected_item = await session.get(Item, selected_id) if selected_id is not None else None
+    detail_ctx = await _tv_detail_context(session, selected_item) if selected_item else {}
+    return render_template(
+        request,
+        "tv/_list.html",
+        {
+            "q": q,
+            "shows": shows,
+            "show_trees": show_trees,
+            "page": page,
+            "has_more": len(shows) == PAGE_SIZE,
+            "selected_item": selected_item,
             **detail_ctx,
         },
     )
