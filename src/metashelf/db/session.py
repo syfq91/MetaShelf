@@ -1,6 +1,5 @@
 """Async SQLAlchemy engine, WAL setup, and Alembic migration runner."""
 
-from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -37,14 +36,6 @@ def create_async_engine_with_wal(database_url: str) -> AsyncEngine:
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     """Create an async session factory."""
     return async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
-
-
-async def get_db_session(
-    session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncIterator[AsyncSession]:
-    """Yield an async database session."""
-    async with session_factory() as session:
-        yield session
 
 
 def run_migrations(database_url: str) -> None:

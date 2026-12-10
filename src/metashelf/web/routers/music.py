@@ -3,12 +3,11 @@
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Artwork, Item, Library, SidecarFile
 from metashelf.domain.models import (
     AlbumMetadata,
@@ -21,6 +20,7 @@ from metashelf.providers.base import LyricsQuery
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.lrclib import LRCLIBProvider
 from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.kodi_nfo_music import write_album_nfo, write_artist_nfo
 from metashelf.writers.lyrics import LyricsExistsError, find_existing_lyrics, write_lyrics_file
@@ -181,7 +181,6 @@ async def _load_artists_with_trees(
 @router.get("", response_class=HTMLResponse)
 async def music_index(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     q: Annotated[str, Query()] = "",
     selected_id: Annotated[int | None, Query()] = None,
@@ -221,7 +220,6 @@ async def music_index(
 @router.get("/{item_id}", response_class=HTMLResponse)
 async def music_detail_fragment(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
 ) -> HTMLResponse:
@@ -239,7 +237,6 @@ async def music_detail_fragment(
 @router.post(
     "/{item_id}/edit",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def music_edit(
     request: Request,
@@ -281,7 +278,6 @@ async def music_edit(
 @router.post(
     "/{item_id}/save",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def music_save(
     request: Request,
@@ -313,7 +309,6 @@ async def music_save(
 
 @router.get("/{item_id}/artwork/{art_type}")
 async def serve_music_artwork(
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
     art_type: str,
@@ -344,7 +339,6 @@ async def serve_music_artwork(
 @router.post(
     "/{item_id}/lyrics/fetch",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def fetch_track_lyrics_route(
     request: Request,

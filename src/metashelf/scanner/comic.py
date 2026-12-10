@@ -1,7 +1,6 @@
 """Comic (.cbz) library scanner with embedded ComicInfo.xml and sidecar adoption."""
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -31,7 +30,6 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
         for p in root.rglob("*")
         if p.is_file() and p.suffix.lower() == ".cbz" and not p.name.startswith(".")
     )
-    now = datetime.now(UTC)
 
     for cbz_path in cbz_files:
         rel_path = cbz_path.relative_to(root).as_posix()
@@ -98,7 +96,6 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                 sidecar_mtime=xml_mtime,
                 media_mtime=stat.st_mtime,
                 media_size=stat.st_size,
-                scanned_at=now,
             )
             session.add(item)
             await session.flush()
@@ -113,7 +110,6 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
             existing.sidecar_mtime = xml_mtime
             existing.media_mtime = stat.st_mtime
             existing.media_size = stat.st_size
-            existing.scanned_at = now
             stats.updated += 1
 
         cover_path = cbz_path.with_suffix(".jpg")

@@ -9,7 +9,6 @@ from metashelf.db.models import (
     ProviderCache,
     Setting,
     SidecarFile,
-    User,
 )
 from metashelf.db.session import create_async_engine_with_wal, create_session_factory
 
@@ -22,7 +21,6 @@ __all__ = [
     "ProviderCache",
     "Setting",
     "SidecarFile",
-    "User",
     "create_async_engine_with_wal",
     "create_session_factory",
 ]

@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -86,7 +85,6 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
         and not _is_ignored_video(p)
     )
 
-    now = datetime.now(UTC)
 
     for video_path in video_files:
         rel_path = video_path.relative_to(root).as_posix()
@@ -142,7 +140,6 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
                 sidecar_mtime=nfo_mtime,
                 media_mtime=stat.st_mtime,
                 media_size=stat.st_size,
-                scanned_at=now,
             )
             session.add(item)
             await session.flush()
@@ -160,7 +157,6 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
             existing.sidecar_mtime = nfo_mtime
             existing.media_mtime = stat.st_mtime
             existing.media_size = stat.st_size
-            existing.scanned_at = now
             stats.updated += 1
 
         # Sync artwork records found on disk

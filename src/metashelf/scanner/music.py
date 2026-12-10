@@ -2,7 +2,6 @@
 
 import json
 import re
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -137,7 +136,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
         and not p.name.startswith(".")
     )
 
-    now = datetime.now(UTC)
     artists_seen: dict[str, Item] = {}
     albums_seen: dict[str, Item] = {}
     album_tracks_map: dict[int, list[TrackInfo]] = {}
@@ -187,7 +185,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                 provider_ids_json=json.dumps(a_pids),
                 metadata_json=a_meta.model_dump_json(),
                 sidecar_mtime=artist_nfo.stat().st_mtime if artist_nfo.is_file() else None,
-                scanned_at=now,
             )
             session.add(artist_item)
             await session.flush()
@@ -241,7 +238,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                 provider_ids_json=json.dumps(alb_pids),
                 metadata_json=alb_meta.model_dump_json(),
                 sidecar_mtime=album_nfo.stat().st_mtime if album_nfo.is_file() else None,
-                scanned_at=now,
             )
             session.add(album_item)
             await session.flush()
@@ -293,7 +289,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                 metadata_json=track_meta.model_dump_json(),
                 media_mtime=stat.st_mtime,
                 media_size=stat.st_size,
-                scanned_at=now,
             )
             session.add(t_item)
             await session.flush()
@@ -305,7 +300,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
             existing_track.metadata_json = track_meta.model_dump_json()
             existing_track.media_mtime = stat.st_mtime
             existing_track.media_size = stat.st_size
-            existing_track.scanned_at = now
             stats.updated += 1
 
     # Sync track lists into AlbumMetadata for disambiguation

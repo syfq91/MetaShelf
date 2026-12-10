@@ -5,12 +5,11 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import (
     EpisodeMetadata,
@@ -27,6 +26,7 @@ from metashelf.scanner.parser import parse_show_folder_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
 from metashelf.services.settings_store import SETTING_LANGUAGE, SETTING_TMDB_KEY, get_setting_value
 from metashelf.services.tv_save import save_episode_to_disk, save_show_to_disk
+from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/tv", tags=["tv"])
@@ -190,7 +190,6 @@ async def _load_shows_with_trees(
 @router.get("", response_class=HTMLResponse)
 async def tv_index(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     q: Annotated[str, Query()] = "",
     selected_id: Annotated[int | None, Query()] = None,
@@ -230,7 +229,6 @@ async def tv_index(
 @router.get("/{item_id}", response_class=HTMLResponse)
 async def tv_detail_fragment(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
 ) -> HTMLResponse:
@@ -249,7 +247,6 @@ async def tv_detail_fragment(
 @router.post(
     "/{item_id}/edit",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def tv_edit(
     request: Request,
@@ -296,7 +293,6 @@ async def tv_edit(
 @router.post(
     "/{item_id}/save",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def tv_save(
     request: Request,
@@ -322,7 +318,6 @@ async def tv_save(
 
 @router.get("/{item_id}/artwork/{art_type}")
 async def serve_tv_artwork(
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
     art_type: str,
@@ -362,7 +357,6 @@ async def _get_tmdb_provider(request: Request, session: AsyncSession) -> TMDBPro
 @router.get("/{show_id}/scrape", response_class=HTMLResponse)
 async def tv_scrape_modal(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     show_id: int,
 ) -> HTMLResponse:
@@ -387,7 +381,6 @@ async def tv_scrape_modal(
 @router.post(
     "/{show_id}/scrape/search",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def tv_scrape_search(
     request: Request,
@@ -430,7 +423,6 @@ async def tv_scrape_search(
 @router.post(
     "/{show_id}/scrape/apply",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def tv_scrape_apply(
     request: Request,
@@ -476,7 +468,6 @@ async def tv_scrape_apply(
 @router.post(
     "/{show_id}/fetch-episodes",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def tv_fetch_episodes(
     request: Request,

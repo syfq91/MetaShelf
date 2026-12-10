@@ -4,13 +4,13 @@ import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy import select
 
-from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Job
 from metashelf.jobs.queue import JobWorker, enqueue_job
+from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -19,7 +19,6 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 @router.get("", response_class=HTMLResponse)
 async def jobs_page(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
 ) -> HTMLResponse:
     """Render the Jobs page."""
@@ -37,7 +36,6 @@ async def jobs_page(
 @router.get("/table", response_class=HTMLResponse)
 async def jobs_table_fragment(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
 ) -> HTMLResponse:
     """Return HTMX fragment for the jobs table."""
@@ -50,7 +48,6 @@ async def jobs_table_fragment(
 @router.post(
     "/scan/{library_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def start_scan_job(
     request: Request,
@@ -69,7 +66,6 @@ async def start_scan_job(
 @router.post(
     "/auto-match/{library_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def start_auto_match_job(
     request: Request,
@@ -88,7 +84,6 @@ async def start_auto_match_job(
 @router.post(
     "/fetch-subtitles/{library_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def start_fetch_subtitles_job(
     request: Request,
@@ -111,7 +106,6 @@ async def start_fetch_subtitles_job(
 @router.post(
     "/fetch-lyrics/{library_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def start_fetch_lyrics_job(
     request: Request,
@@ -134,7 +128,6 @@ async def start_fetch_lyrics_job(
 @router.post(
     "/{job_id}/cancel",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def cancel_job(
     request: Request,
@@ -163,7 +156,6 @@ async def cancel_job(
 @router.get("/stream")
 async def jobs_stream(
     request: Request,
-    _user: CurrentUser,
 ) -> StreamingResponse:
     """Server-Sent Events stream notifying clients when jobs change."""
     worker: JobWorker = request.app.state.job_worker

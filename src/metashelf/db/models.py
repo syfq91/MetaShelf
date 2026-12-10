@@ -23,15 +23,6 @@ class Base(DeclarativeBase):
     """Base declarative class."""
 
 
-class User(Base):
-    __tablename__ = "user"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    username: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-
-
 class Library(Base):
     __tablename__ = "library"
 
@@ -76,7 +67,6 @@ class Item(Base):
     sidecar_mtime: Mapped[float | None] = mapped_column(nullable=True)
     media_mtime: Mapped[float | None] = mapped_column(nullable=True)
     media_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     library: Mapped["Library"] = relationship(back_populates="items")
     artworks: Mapped[list["Artwork"]] = relationship(

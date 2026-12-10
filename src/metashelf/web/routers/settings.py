@@ -5,12 +5,11 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi import APIRouter, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Library
 from metashelf.domain.models import LibraryType
 from metashelf.jobs.scheduler import parse_cron_interval_seconds
@@ -32,6 +31,7 @@ from metashelf.services.settings_store import (
     get_setting_value,
     set_setting_value,
 )
+from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -50,7 +50,6 @@ async def _libraries_context(session: AsyncSession) -> dict[str, object]:
 @router.get("", response_class=HTMLResponse)
 async def settings_page(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
 ) -> HTMLResponse:
     """Render the settings page."""
@@ -82,7 +81,6 @@ async def settings_page(
 @router.get("/dir-picker", response_class=HTMLResponse)
 async def dir_picker(
     request: Request,
-    _user: CurrentUser,
     path: Annotated[str | None, Query()] = None,
 ) -> HTMLResponse:
     """Return an HTMX directory picker fragment for browsing folders."""
@@ -109,7 +107,6 @@ async def dir_picker(
 @router.post(
     "/libraries",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def create_library(
     request: Request,
@@ -169,7 +166,6 @@ async def create_library(
 @router.post(
     "/libraries/{library_id}/toggle",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def toggle_library(
     request: Request,
@@ -188,7 +184,6 @@ async def toggle_library(
 @router.delete(
     "/libraries/{library_id}",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def delete_library(
     request: Request,
@@ -207,7 +202,6 @@ async def delete_library(
 @router.get("/libraries/{library_id}/prefs", response_class=HTMLResponse)
 async def get_library_prefs_form(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     library_id: int,
 ) -> HTMLResponse:
@@ -226,11 +220,9 @@ async def get_library_prefs_form(
 @router.post(
     "/libraries/{library_id}/prefs",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def save_library_prefs_form(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     library_id: int,
     naming_scheme: Annotated[str, Form()] = "file",
@@ -262,7 +254,6 @@ async def save_library_prefs_form(
 @router.post(
     "/preferences",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def save_preferences(
     request: Request,
@@ -288,7 +279,6 @@ async def save_preferences(
 
 @router.get("/export")
 async def export_settings(
-    _user: CurrentUser,
     session: DbSession,
 ) -> JSONResponse:
     """Export settings and library definitions as JSON."""
@@ -302,11 +292,9 @@ async def export_settings(
 @router.post(
     "/import",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def import_settings(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     file: Annotated[UploadFile | None, File()] = None,
     payload: Annotated[str, Form()] = "",

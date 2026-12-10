@@ -1,7 +1,6 @@
 """TV show, season, and episode library scanner."""
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -107,7 +106,6 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
         and not _is_ignored_video(p)
     )
 
-    now = datetime.now(UTC)
     shows_seen: dict[str, Item] = {}
     seasons_seen: dict[str, Item] = {}
 
@@ -152,7 +150,6 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                 provider_ids_json=json.dumps(show_provider_ids),
                 metadata_json=show_meta.model_dump_json(),
                 sidecar_mtime=tvshow_mtime,
-                scanned_at=now,
             )
             session.add(show_item)
             await session.flush()
@@ -184,7 +181,6 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                 state=ItemState.UNMATCHED.value,
                 provider_ids_json="{}",
                 metadata_json=season_meta.model_dump_json(),
-                scanned_at=now,
             )
             session.add(season_item)
             await session.flush()
@@ -258,7 +254,6 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                 sidecar_mtime=nfo_mtime,
                 media_mtime=stat.st_mtime,
                 media_size=stat.st_size,
-                scanned_at=now,
             )
             session.add(ep_item)
             await session.flush()
@@ -273,7 +268,6 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
             existing_ep.sidecar_mtime = nfo_mtime
             existing_ep.media_mtime = stat.st_mtime
             existing_ep.media_size = stat.st_size
-            existing_ep.scanned_at = now
             stats.updated += 1
 
         thumb = find_episode_thumb(video_path)

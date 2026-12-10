@@ -18,7 +18,7 @@ Self-hosted metadata manager for **movies**, **TV shows**, **music**, **ebooks (
 ## Quick Start (Docker)
 
 ```bash
-# Edit environment variables in docker-compose.yml (especially METASHELF_SECRET_KEY)
+# Edit environment variables in docker-compose.yml as needed
 docker compose up -d
 ```
 
@@ -28,7 +28,6 @@ Then open `http://localhost:8000`. Place MetaShelf behind a reverse proxy (e.g.,
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `METASHELF_SECRET_KEY` | *(auto-generated)* | Session & CSRF signing secret (auto-generated in `/config/.secret_key` on first run if omitted) |
 | `METASHELF_CONFIG_DIR` | `/config` | SQLite database and thumbnails directory |
 | `METASHELF_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `METASHELF_LOG_FORMAT` | `json` | `json` or `text` |

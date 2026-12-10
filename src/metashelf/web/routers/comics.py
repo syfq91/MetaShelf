@@ -4,12 +4,11 @@ import json
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState
 from metashelf.providers.base import ProviderError, SearchQuery
@@ -20,6 +19,7 @@ from metashelf.services.googlebooks_scrape import (
 )
 from metashelf.services.grouping import folder_group_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
 
@@ -62,7 +62,6 @@ def _group_comics_by_folder(
 @router.get("", response_class=HTMLResponse)
 async def comics_index(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     q: Annotated[str, Query()] = "",
     selected_id: Annotated[int | None, Query()] = None,
@@ -99,7 +98,6 @@ async def comics_index(
 @router.get("/{item_id}", response_class=HTMLResponse)
 async def comic_detail_fragment(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
 ) -> HTMLResponse:
@@ -113,7 +111,6 @@ async def comic_detail_fragment(
 @router.post(
     "/{item_id}/edit",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def comic_edit(
     request: Request,
@@ -158,7 +155,6 @@ async def comic_edit(
 @router.post(
     "/{item_id}/save",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def comic_save(
     request: Request,
@@ -204,7 +200,6 @@ async def comic_save(
 @router.get("/{item_id}/scrape", response_class=HTMLResponse)
 async def comic_scrape_modal(
     request: Request,
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
 ) -> HTMLResponse:
@@ -235,7 +230,6 @@ async def comic_scrape_modal(
 @router.post(
     "/{item_id}/scrape/search",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def comic_scrape_search(
     request: Request,
@@ -283,7 +277,6 @@ async def comic_scrape_search(
 @router.post(
     "/{item_id}/scrape/apply",
     response_class=HTMLResponse,
-    dependencies=[Depends(require_csrf)],
 )
 async def comic_scrape_apply(
     request: Request,
@@ -346,7 +339,6 @@ async def comic_scrape_apply(
 
 @router.get("/{item_id}/artwork/{art_type}")
 async def serve_comic_artwork(
-    _user: CurrentUser,
     session: DbSession,
     item_id: int,
     art_type: str,

@@ -1,7 +1,6 @@
 """Ebook (.epub) library scanner with embedded OPF prefill and sidecar adoption."""
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -30,7 +29,6 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
         for p in root.rglob("*")
         if p.is_file() and p.suffix.lower() == ".epub" and not p.name.startswith(".")
     )
-    now = datetime.now(UTC)
 
     for epub_path in epub_files:
         rel_path = epub_path.relative_to(root).as_posix()
@@ -87,7 +85,6 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
                 sidecar_mtime=opf_mtime,
                 media_mtime=stat.st_mtime,
                 media_size=stat.st_size,
-                scanned_at=now,
             )
             session.add(item)
             await session.flush()
@@ -104,7 +101,6 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
             existing.sidecar_mtime = opf_mtime
             existing.media_mtime = stat.st_mtime
             existing.media_size = stat.st_size
-            existing.scanned_at = now
             stats.updated += 1
 
         cover_path = epub_path.with_suffix(".jpg")
