@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf import __version__
 from metashelf.db.models import Item, Job
+from metashelf.domain.models import JobStatus
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -24,7 +25,9 @@ async def get_nav_context(session: AsyncSession) -> dict[str, Any]:
     nav_counts = {kind: count for kind, count in rows}
     active_jobs = (
         await session.execute(
-            select(func.count(Job.id)).where(Job.status.in_(["pending", "running"]))
+            select(func.count(Job.id)).where(
+                Job.status.in_([JobStatus.PENDING.value, JobStatus.RUNNING.value])
+            )
         )
     ).scalar_one()
     return {

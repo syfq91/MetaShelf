@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from watchfiles import awatch
 
 from metashelf.db.models import Job, Library
+from metashelf.domain.models import JobStatus, JobType
 from metashelf.jobs.queue import enqueue_job
 
 logger = logging.getLogger(__name__)
@@ -84,8 +85,8 @@ async def _has_active_scan_job(session: AsyncSession, library_id: int) -> bool:
     found = await session.scalar(
         select(Job.id)
         .where(
-            Job.type == "scan_library",
-            Job.status.in_(["pending", "running"]),
+            Job.type == JobType.SCAN_LIBRARY.value,
+            Job.status.in_([JobStatus.PENDING.value, JobStatus.RUNNING.value]),
             _job_library_predicate(library_id),
         )
         .limit(1)
@@ -96,7 +97,7 @@ async def _has_active_scan_job(session: AsyncSession, library_id: int) -> bool:
 async def _last_scan_time(session: AsyncSession, library_id: int) -> datetime | None:
     job = await session.scalar(
         select(Job)
-        .where(Job.type == "scan_library", _job_library_predicate(library_id))
+        .where(Job.type == JobType.SCAN_LIBRARY.value, _job_library_predicate(library_id))
         .order_by(Job.id.desc())
         .limit(1)
     )
@@ -141,7 +142,7 @@ class LibraryScheduler:
                     continue
                 last_run = await _last_scan_time(session, lib.id)
                 if last_run is None or (current - last_run).total_seconds() >= interval:
-                    await enqueue_job(session, "scan_library", {"library_id": lib.id})
+                    await enqueue_job(session, JobType.SCAN_LIBRARY, {"library_id": lib.id})
                     enqueued_ids.append(lib.id)
         return enqueued_ids
 
@@ -227,7 +228,9 @@ class LibraryWatcher:
                             if any(
                                 cp == root_path or root_path in cp.parents for cp in changed_paths
                             ) and not await _has_active_scan_job(session, lib_id):
-                                await enqueue_job(session, "scan_library", {"library_id": lib_id})
+                                await enqueue_job(
+                                    session, JobType.SCAN_LIBRARY, {"library_id": lib_id}
+                                )
             except asyncio.CancelledError:
                 raise
             except Exception:

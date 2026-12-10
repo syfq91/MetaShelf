@@ -19,6 +19,7 @@ from metashelf.db.session import (
     create_session_factory,
     run_migrations,
 )
+from metashelf.domain.models import JobType
 from metashelf.jobs.handlers import (
     handle_auto_match,
     handle_fetch_lyrics,
@@ -59,11 +60,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         http_client=http_client,
         settings=settings,
         handlers={
-            "scan_library": handle_scan_library,
-            "auto_match": handle_auto_match,
-            "fetch_show_episodes": handle_fetch_show_episodes,
-            "fetch_subtitles": handle_fetch_subtitles,
-            "fetch_lyrics": handle_fetch_lyrics,
+            JobType.SCAN_LIBRARY.value: handle_scan_library,
+            JobType.AUTO_MATCH.value: handle_auto_match,
+            JobType.FETCH_SHOW_EPISODES.value: handle_fetch_show_episodes,
+            JobType.FETCH_SUBTITLES.value: handle_fetch_subtitles,
+            JobType.FETCH_LYRICS.value: handle_fetch_lyrics,
         },
     )
     app.state.job_worker = worker

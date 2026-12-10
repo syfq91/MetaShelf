@@ -15,6 +15,7 @@ from metashelf.domain.models import (
     EpisodeMetadata,
     ItemKind,
     ItemState,
+    JobType,
     SeasonMetadata,
     ShowMetadata,
 )
@@ -429,7 +430,7 @@ async def tv_scrape_apply(
     show.state = ItemState.MATCHED.value
     await session.commit()
 
-    job = await enqueue_job(session, "fetch_show_episodes", {"show_id": show.id})
+    job = await enqueue_job(session, JobType.FETCH_SHOW_EPISODES, {"show_id": show.id})
     worker: JobWorker = request.app.state.job_worker
     worker.notify_new_job()
 
@@ -454,7 +455,7 @@ async def tv_fetch_episodes(
     show = await session.get(Item, show_id)
     if show is None or show.kind != ItemKind.SHOW.value:
         raise HTTPException(status_code=404, detail="Show not found")
-    job = await enqueue_job(session, "fetch_show_episodes", {"show_id": show.id})
+    job = await enqueue_job(session, JobType.FETCH_SHOW_EPISODES, {"show_id": show.id})
     worker: JobWorker = request.app.state.job_worker
     worker.notify_new_job()
     ctx = await _tv_detail_context(

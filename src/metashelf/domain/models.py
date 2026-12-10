@@ -33,6 +33,22 @@ class ItemState(StrEnum):
     ERROR = "error"
 
 
+class JobType(StrEnum):
+    SCAN_LIBRARY = "scan_library"
+    AUTO_MATCH = "auto_match"
+    FETCH_SHOW_EPISODES = "fetch_show_episodes"
+    FETCH_SUBTITLES = "fetch_subtitles"
+    FETCH_LYRICS = "fetch_lyrics"
+
+
+class JobStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class ArtworkType(StrEnum):
     POSTER = "poster"
     FANART = "fanart"

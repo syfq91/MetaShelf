@@ -14,6 +14,7 @@ from metashelf.domain.models import (
     EpisodeMetadata,
     ItemKind,
     ItemState,
+    JobStatus,
     MovieMetadata,
     TrackMetadata,
 )
@@ -57,7 +58,7 @@ logger = logging.getLogger(__name__)
 async def _job_is_cancelled(session: AsyncSession, job: Job) -> bool:
     """Refresh the job row and report whether cancellation was requested."""
     await session.refresh(job)
-    return job.status == "cancelled"
+    return job.status == JobStatus.CANCELLED.value
 
 
 async def handle_scan_library(

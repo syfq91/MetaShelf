@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from metashelf.config import Settings
 from metashelf.db.models import Job
+from metashelf.domain.models import JobStatus, JobType
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ JobHandler = Callable[
 
 async def enqueue_job(
     session: AsyncSession,
-    job_type: str,
+    job_type: str | JobType,
     payload: dict[str, Any] | None = None,
 ) -> Job:
     """Persist a new pending job in SQLite.
@@ -36,9 +37,9 @@ async def enqueue_job(
     sessions, before any surrounding boundary transaction ends.
     """
     job = Job(
-        type=job_type,
+        type=JobType(job_type).value,
         payload_json=json.dumps(payload or {}),
-        status="pending",
+        status=JobStatus.PENDING.value,
         progress=0,
         total=0,
     )
@@ -93,7 +94,9 @@ class JobWorker:
         """Recover any interrupted running jobs and start worker tasks."""
         async with self._session_factory() as session:
             await session.execute(
-                update(Job).where(Job.status == "running").values(status="pending")
+                update(Job)
+                .where(Job.status == JobStatus.RUNNING.value)
+                .values(status=JobStatus.PENDING.value)
             )
             await session.commit()
 
@@ -118,7 +121,7 @@ class JobWorker:
         async with self._session_factory() as session:
             job_id = await session.scalar(
                 select(Job.id)
-                .where(Job.status == "pending")
+                .where(Job.status == JobStatus.PENDING.value)
                 .order_by(Job.created_at.asc(), Job.id.asc())
                 .limit(1)
             )
@@ -128,8 +131,8 @@ class JobWorker:
             if self.is_cancelled(job_id):
                 await session.execute(
                     update(Job)
-                    .where(Job.id == job_id, Job.status == "pending")
-                    .values(status="cancelled", finished_at=datetime.now(UTC))
+                    .where(Job.id == job_id, Job.status == JobStatus.PENDING.value)
+                    .values(status=JobStatus.CANCELLED.value, finished_at=datetime.now(UTC))
                 )
                 await session.commit()
                 self._cancelled_ids.discard(job_id)
@@ -141,8 +144,8 @@ class JobWorker:
                 CursorResult[Any],
                 await session.execute(
                     update(Job)
-                    .where(Job.id == job_id, Job.status == "pending")
-                    .values(status="running")
+                    .where(Job.id == job_id, Job.status == JobStatus.PENDING.value)
+                    .values(status=JobStatus.RUNNING.value)
                 ),
             )
             if claim.rowcount != 1:
@@ -156,7 +159,7 @@ class JobWorker:
 
             handler = self._handlers.get(job.type)
             if handler is None:
-                job.status = "failed"
+                job.status = JobStatus.FAILED.value
                 job.error = f"Unknown job type: {job.type}"
                 job.finished_at = datetime.now(UTC)
                 await session.commit()
@@ -167,13 +170,13 @@ class JobWorker:
             try:
                 payload: dict[str, Any] = json.loads(job.payload_json or "{}")
                 await handler(session, job, payload, self._http_client, self._settings)
-                if self.is_cancelled(job.id) or job.status == "cancelled":
-                    job.status = "cancelled"
+                if self.is_cancelled(job.id) or job.status == JobStatus.CANCELLED.value:
+                    job.status = JobStatus.CANCELLED.value
                 else:
-                    job.status = "completed"
+                    job.status = JobStatus.COMPLETED.value
             except Exception as exc:
                 logger.exception("Job %s (%s) failed", job.id, job.type)
-                job.status = "failed"
+                job.status = JobStatus.FAILED.value
                 job.error = str(exc)
             finally:
                 job.finished_at = datetime.now(UTC)

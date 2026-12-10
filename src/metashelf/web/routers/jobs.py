@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from sqlalchemy import select
 
 from metashelf.db.models import Job
+from metashelf.domain.models import JobStatus, JobType
 from metashelf.jobs.queue import JobWorker, enqueue_job
 from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
@@ -55,7 +56,7 @@ async def start_scan_job(
     library_id: int,
 ) -> HTMLResponse:
     """Enqueue a scan_library job."""
-    job = await enqueue_job(session, "scan_library", {"library_id": library_id})
+    job = await enqueue_job(session, JobType.SCAN_LIBRARY, {"library_id": library_id})
     worker: JobWorker = request.app.state.job_worker
     worker.notify_new_job()
     return HTMLResponse(
@@ -73,7 +74,7 @@ async def start_auto_match_job(
     library_id: int,
 ) -> HTMLResponse:
     """Enqueue an auto_match job."""
-    job = await enqueue_job(session, "auto_match", {"library_id": library_id})
+    job = await enqueue_job(session, JobType.AUTO_MATCH, {"library_id": library_id})
     worker: JobWorker = request.app.state.job_worker
     worker.notify_new_job()
     return HTMLResponse(
@@ -93,7 +94,7 @@ async def start_fetch_subtitles_job(
     """Enqueue a fetch_subtitles job for a movie or TV library."""
     job = await enqueue_job(
         session,
-        "fetch_subtitles",
+        JobType.FETCH_SUBTITLES,
         {"library_id": library_id, "languages": ["en"], "only_missing": True},
     )
     worker: JobWorker = request.app.state.job_worker
@@ -115,7 +116,7 @@ async def start_fetch_lyrics_job(
     """Enqueue a fetch_lyrics job for a music library."""
     job = await enqueue_job(
         session,
-        "fetch_lyrics",
+        JobType.FETCH_LYRICS,
         {"library_id": library_id, "only_missing": True},
     )
     worker: JobWorker = request.app.state.job_worker
@@ -140,10 +141,10 @@ async def cancel_job(
         raise HTTPException(status_code=404, detail="Job not found")
     worker: JobWorker = request.app.state.job_worker
     worker.request_cancel(job_id)
-    if job.status in {"pending", "running"}:
+    if job.status in {JobStatus.PENDING.value, JobStatus.RUNNING.value}:
         # For running jobs the worker polls this row between items and stops;
         # the queue finalizer also marks the job cancelled.
-        job.status = "cancelled"
+        job.status = JobStatus.CANCELLED.value
         job.finished_at = datetime.now(UTC)
         await session.commit()
 
