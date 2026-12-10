@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
 from metashelf.db.models import Library, Setting
 from metashelf.domain.models import LibraryType
+from metashelf.jobs.scheduler import parse_cron_interval_seconds
 from metashelf.services.library_prefs import (
     LibraryPreferences,
     get_library_prefs,
@@ -140,6 +141,8 @@ async def create_library(
         error = f"Unsupported library type: {lib_type}"
     elif not clean_root:
         error = "Library folder path is required."
+    elif scan_cron.strip() and parse_cron_interval_seconds(scan_cron) is None:
+        error = "Unsupported scan schedule. Use e.g. '*/15 * * * *', '0 3 * * *', or '@daily'."
     else:
         resolved = Path(clean_root).resolve()
         if not resolved.exists() or not resolved.is_dir():

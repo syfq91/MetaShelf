@@ -53,6 +53,12 @@ from metashelf.writers.subtitles import (
 )
 
 
+async def _job_is_cancelled(session: AsyncSession, job: Job) -> bool:
+    """Refresh the job row and report whether cancellation was requested."""
+    await session.refresh(job)
+    return job.status == "cancelled"
+
+
 async def handle_scan_library(
     session: AsyncSession,
     job: Job,
@@ -153,6 +159,8 @@ async def handle_fetch_subtitles(
     await session.commit()
 
     for idx, item in enumerate(items, start=1):
+        if await _job_is_cancelled(session, job):
+            return
         video_path = resolve_within_root(item.rel_path, root)
         movie_hash = compute_opensubtitles_hash(video_path)
 
@@ -251,6 +259,8 @@ async def handle_fetch_lyrics(
     await session.commit()
 
     for idx, track in enumerate(tracks, start=1):
+        if await _job_is_cancelled(session, job):
+            return
         audio_path = resolve_within_root(track.rel_path, root)
         if only_missing and find_existing_lyrics(audio_path) is not None:
             job.progress = idx
@@ -373,6 +383,8 @@ async def handle_auto_match(
     await session.commit()
 
     for idx, item in enumerate(items, start=1):
+        if await _job_is_cancelled(session, job):
+            return
         await auto_match_movie_item(
             session,
             item,

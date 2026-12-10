@@ -147,7 +147,9 @@ async def cancel_job(
         raise HTTPException(status_code=404, detail="Job not found")
     worker: JobWorker = request.app.state.job_worker
     worker.request_cancel(job_id)
-    if job.status == "pending":
+    if job.status in {"pending", "running"}:
+        # For running jobs the worker polls this row between items and stops;
+        # the queue finalizer also marks the job cancelled.
         job.status = "cancelled"
         job.finished_at = datetime.now(UTC)
         await session.commit()

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from watchfiles import awatch
 
@@ -19,22 +19,40 @@ from metashelf.jobs.queue import enqueue_job
 logger = logging.getLogger(__name__)
 
 
+_CRON_ALIASES = {
+    "@hourly": 3600,
+    "@daily": 86400,
+    "@weekly": 604800,
+    "@monthly": 2592000,
+    "@yearly": 31536000,
+    "@annually": 31536000,
+}
+
+
 def parse_cron_interval_seconds(cron_expr: str) -> int | None:
-    """Parse common 5-field cron expressions or @hourly/@daily into an interval in seconds."""
+    """Parse common 5-field cron expressions or @aliases into an approximate interval in seconds.
+
+    Supports step patterns (``*/15 * * * *``), fixed times (``0 3 * * *``), weekly
+    schedules (``0 3 * * 1``), and monthly schedules (``0 3 1 * *``). Anything else
+    returns ``None`` so callers can reject it at save time instead of silently
+    never scanning.
+    """
     expr = cron_expr.strip()
     if not expr:
         return None
-    if expr == "@hourly":
-        return 3600
-    if expr == "@daily":
-        return 86400
+    if expr in _CRON_ALIASES:
+        return _CRON_ALIASES[expr]
 
     parts = expr.split()
     if len(parts) != 5:
         return None
     minute, hour, dom, month, dow = parts
-    if dom != "*" or month != "*" or dow != "*":
+    if month != "*" or (dom != "*" and dow != "*"):
         return None
+    if dom.isdigit() and dow == "*" and minute.isdigit() and hour.isdigit():
+        return 2592000
+    if dom == "*" and dow.isdigit() and minute.isdigit() and hour.isdigit():
+        return 604800
 
     if minute.startswith("*/") and hour == "*":
         step = minute[2:]
@@ -57,49 +75,37 @@ def parse_cron_interval_seconds(cron_expr: str) -> int | None:
     return None
 
 
+def _job_library_predicate(library_id: int) -> Any:
+    """SQL predicate matching scan jobs whose JSON payload targets ``library_id``."""
+    return func.json_extract(Job.payload_json, "$.library_id") == library_id
+
+
 async def _has_active_scan_job(session: AsyncSession, library_id: int) -> bool:
-    active_jobs = list(
-        (
-            await session.scalars(
-                select(Job).where(
-                    Job.type == "scan_library",
-                    Job.status.in_(["pending", "running"]),
-                )
-            )
-        ).all()
+    found = await session.scalar(
+        select(Job.id)
+        .where(
+            Job.type == "scan_library",
+            Job.status.in_(["pending", "running"]),
+            _job_library_predicate(library_id),
+        )
+        .limit(1)
     )
-    for job in active_jobs:
-        try:
-            payload = json.loads(job.payload_json)
-            if payload.get("library_id") == library_id:
-                return True
-        except Exception:
-            continue
-    return False
+    return found is not None
 
 
 async def _last_scan_time(session: AsyncSession, library_id: int) -> datetime | None:
-    jobs = list(
-        (
-            await session.scalars(
-                select(Job)
-                .where(Job.type == "scan_library")
-                .order_by(Job.id.desc())
-                .limit(50)
-            )
-        ).all()
+    job = await session.scalar(
+        select(Job)
+        .where(Job.type == "scan_library", _job_library_predicate(library_id))
+        .order_by(Job.id.desc())
+        .limit(1)
     )
-    for job in jobs:
-        try:
-            payload = json.loads(job.payload_json)
-            if payload.get("library_id") == library_id:
-                dt = job.finished_at or job.created_at
-                if dt.tzinfo is None:
-                    return dt.replace(tzinfo=UTC)
-                return dt
-        except Exception:
-            continue
-    return None
+    if job is None:
+        return None
+    dt = job.finished_at or job.created_at
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
 
 
 class LibraryScheduler:
@@ -188,33 +194,43 @@ class LibraryWatcher:
                 await self._task
             self._task = None
 
-    async def _loop(self) -> None:
+    async def _load_roots(self) -> list[tuple[int, Path]]:
         async with self._session_factory() as session:
             libraries = list(
                 (await session.scalars(select(Library).where(Library.enabled.is_(True)))).all()
             )
-        roots = [
+        return [
             (lib.id, Path(lib.root_path).resolve())
             for lib in libraries
             if Path(lib.root_path).exists()
         ]
-        if not roots:
-            return
-        watch_paths = [str(path) for _, path in roots]
-        try:
-            async for changes in awatch(
-                *watch_paths,
-                stop_event=self._stop_event,
-                debounce=self._debounce_ms,
-            ):
-                changed_paths = [Path(p).resolve() for _, p in changes]
-                async with self._session_factory() as session:
-                    for lib_id, root_path in roots:
-                        if any(
-                            cp == root_path or root_path in cp.parents for cp in changed_paths
-                        ) and not await _has_active_scan_job(session, lib_id):
-                            await enqueue_job(session, "scan_library", {"library_id": lib_id})
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Filesystem watcher failed")
+
+    async def _loop(self) -> None:
+        # Reload roots on every watch session and restart after failures so
+        # libraries added/removed at runtime are picked up without a restart.
+        while not self._stop_event.is_set():
+            try:
+                roots = await self._load_roots()
+                if not roots:
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(self._stop_event.wait(), timeout=5.0)
+                    continue
+                watch_paths = [str(path) for _, path in roots]
+                async for changes in awatch(
+                    *watch_paths,
+                    stop_event=self._stop_event,
+                    debounce=self._debounce_ms,
+                ):
+                    changed_paths = [Path(p).resolve() for _, p in changes]
+                    async with self._session_factory() as session:
+                        for lib_id, root_path in roots:
+                            if any(
+                                cp == root_path or root_path in cp.parents for cp in changed_paths
+                            ) and not await _has_active_scan_job(session, lib_id):
+                                await enqueue_job(session, "scan_library", {"library_id": lib_id})
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Filesystem watcher failed; restarting")
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._stop_event.wait(), timeout=5.0)

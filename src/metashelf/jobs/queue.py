@@ -6,10 +6,11 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from metashelf.config import Settings
@@ -110,26 +111,42 @@ class JobWorker:
     async def run_one_pending(self) -> bool:
         """Claim and execute a single pending job (useful for deterministic tests)."""
         async with self._session_factory() as session:
-            job = (
-                await session.execute(
-                    select(Job)
-                    .where(Job.status == "pending")
-                    .order_by(Job.created_at.asc(), Job.id.asc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
-            if job is None:
+            job_id = await session.scalar(
+                select(Job.id)
+                .where(Job.status == "pending")
+                .order_by(Job.created_at.asc(), Job.id.asc())
+                .limit(1)
+            )
+            if job_id is None:
                 return False
 
-            if self.is_cancelled(job.id):
-                job.status = "cancelled"
-                job.finished_at = datetime.now(UTC)
+            if self.is_cancelled(job_id):
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == job_id, Job.status == "pending")
+                    .values(status="cancelled", finished_at=datetime.now(UTC))
+                )
                 await session.commit()
+                self._cancelled_ids.discard(job_id)
                 await self._broadcast_update()
                 return True
 
-            job.status = "running"
+            # Atomic claim: only one worker wins the pending -> running transition.
+            claim = cast(
+                CursorResult[Any],
+                await session.execute(
+                    update(Job)
+                    .where(Job.id == job_id, Job.status == "pending")
+                    .values(status="running")
+                ),
+            )
+            if claim.rowcount != 1:
+                await session.rollback()
+                return True
             await session.commit()
+            job = await session.get(Job, job_id)
+            if job is None:  # pragma: no cover - row deleted between claim and load
+                return True
             await self._broadcast_update()
 
             handler = self._handlers.get(job.type)
@@ -138,6 +155,7 @@ class JobWorker:
                 job.error = f"Unknown job type: {job.type}"
                 job.finished_at = datetime.now(UTC)
                 await session.commit()
+                self._cancelled_ids.discard(job.id)
                 await self._broadcast_update()
                 return True
 
@@ -155,6 +173,7 @@ class JobWorker:
             finally:
                 job.finished_at = datetime.now(UTC)
                 await session.commit()
+                self._cancelled_ids.discard(job.id)
                 await self._broadcast_update()
             return True
 
