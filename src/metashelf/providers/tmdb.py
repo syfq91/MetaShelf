@@ -1,5 +1,6 @@
 """TMDB v3 API provider for movies."""
 
+import asyncio
 from typing import Any
 
 import httpx
@@ -20,7 +21,7 @@ from metashelf.providers.base import (
     SearchQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 TMDB_API_BASE = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p"
@@ -93,7 +94,7 @@ class TMDBProvider:
         self._api_key = api_key.strip()
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=3.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=3.0)
 
     def _require_key(self) -> str:
         if not self._api_key:
@@ -119,7 +120,7 @@ class TMDBProvider:
         url = f"{TMDB_API_BASE}{path}"
 
         last_exc: Exception | None = None
-        for _ in range(3):
+        for attempt in range(3):
             try:
                 resp = await self._http.get(url, params=full_params, timeout=15.0)
                 if resp.status_code == 401:
@@ -133,6 +134,8 @@ class TMDBProvider:
                 return data
             except httpx.HTTPError as exc:
                 last_exc = exc
+                if attempt < 2:
+                    await asyncio.sleep(0.5 * (2**attempt))
         raise ProviderError(f"TMDB request failed for {path}: {last_exc}")
 
     async def search(self, kind: str, query: SearchQuery) -> list[Candidate]:

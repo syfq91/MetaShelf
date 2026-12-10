@@ -6,7 +6,7 @@ Self-hosted metadata manager for **movies**, **TV shows**, **music**, **ebooks (
 
 - **Filesystem as source of truth:** Never modifies media files (MKV/MP4/MP3/FLAC/EPUB/CBZ); writes standard sidecars (`*.nfo`, `*.opf`, `ComicInfo.xml`, `*.srt`, `*.lrc`) and artwork (`poster.jpg`, `fanart.jpg`, `cover.jpg`, `folder.jpg`) atomically with `.bak` backups.
 - **5 Media Types:**
-  - **Movies & TV Shows:** Kodi-compatible NFO reader/writer (preserving unknown XML tags), TMDB, TheTVDB, and fanart.tv providers.
+  - **Movies & TV Shows:** Kodi-compatible NFO reader/writer (preserving unknown XML tags), TMDB and fanart.tv providers (fanart.tv supplies extra TV artwork from TVDB IDs).
   - **Music:** Artist/Album/Track NFOs, MusicBrainz + Cover Art Archive, and LRCLIB synced/plain lyrics (`.lrc`).
   - **Ebooks:** EPUB OPF/DC metadata + Open Library & Google Books providers.
   - **Comics:** `ComicInfo.xml` sidecars + Comic Vine provider.

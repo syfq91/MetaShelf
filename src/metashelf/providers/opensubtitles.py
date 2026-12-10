@@ -1,5 +1,6 @@
 """OpenSubtitles REST API v1 provider and 64-bit movie hash calculator."""
 
+import asyncio
 import struct
 from pathlib import Path
 from typing import Any
@@ -16,7 +17,7 @@ from metashelf.providers.base import (
     SubtitleQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 OS_API_BASE = "https://api.opensubtitles.com/api/v1"
 OS_USER_AGENT = f"MetaShelf v{__version__}"
@@ -67,8 +68,9 @@ class OpenSubtitlesProvider:
         self._password = password
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=2.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=2.0)
         self._token: str = ""
+        self._token_lock = asyncio.Lock()
 
     def _require_key(self) -> str:
         if not self._api_key:
@@ -91,24 +93,29 @@ class OpenSubtitlesProvider:
     async def _ensure_token(self) -> str:
         if self._token:
             return self._token
-        if not self._username or not self._password:
-            raise ProviderError("OpenSubtitles username and password are required to download.")
-        await self._limiter.acquire()
-        resp = await self._http.post(
-            f"{OS_API_BASE}/login",
-            headers=self._headers(),
-            json={"username": self._username, "password": self._password},
-            timeout=15.0,
-        )
-        if resp.status_code == 401:
-            raise ProviderError("OpenSubtitles login failed (HTTP 401).")
-        resp.raise_for_status()
-        data = resp.json()
-        token = str(data.get("token") or "")
-        if not token:
-            raise ProviderError("OpenSubtitles login did not return a token.")
-        self._token = token
-        return token
+        async with self._token_lock:
+            if self._token:
+                return self._token
+            if not self._username or not self._password:
+                raise ProviderError(
+                    "OpenSubtitles username and password are required to download."
+                )
+            await self._limiter.acquire()
+            resp = await self._http.post(
+                f"{OS_API_BASE}/login",
+                headers=self._headers(),
+                json={"username": self._username, "password": self._password},
+                timeout=15.0,
+            )
+            if resp.status_code == 401:
+                raise ProviderError("OpenSubtitles login failed (HTTP 401).")
+            resp.raise_for_status()
+            data = resp.json()
+            token = str(data.get("token") or "")
+            if not token:
+                raise ProviderError("OpenSubtitles login did not return a token.")
+            self._token = token
+            return token
 
     async def _search_params(self, params: dict[str, str]) -> list[SubtitleCandidate]:
         cache_key = "os:search:" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))

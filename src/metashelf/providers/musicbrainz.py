@@ -18,7 +18,7 @@ from metashelf.providers.base import (
     SearchQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 MUSICBRAINZ_API_BASE = "https://musicbrainz.org/ws/2"
 DEFAULT_USER_AGENT = f"MetaShelf/{__version__} (https://github.com/syfq91/MetaShelf)"
@@ -46,12 +46,8 @@ class MusicBrainzProvider:
     ) -> None:
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=1.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=1.0)
         self._user_agent = user_agent
-
-    @property
-    def rate_limiter_interval(self) -> float:
-        return self._limiter._interval
 
     async def _get_json(
         self,

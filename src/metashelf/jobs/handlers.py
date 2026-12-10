@@ -21,7 +21,7 @@ from metashelf.matching.comic import auto_match_comic_library
 from metashelf.matching.ebook import auto_match_ebook_library
 from metashelf.matching.movie import auto_match_movie_item
 from metashelf.matching.music import auto_match_music_library
-from metashelf.providers.base import LyricsQuery, SubtitleQuery
+from metashelf.providers.base import LyricsProvider, LyricsQuery, SubtitleProvider, SubtitleQuery
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.comicvine import ComicVineProvider
 from metashelf.providers.coverart import CoverArtArchiveProvider
@@ -149,7 +149,7 @@ async def handle_fetch_subtitles(
         )
     ).scalars().all()
 
-    prov = OpenSubtitlesProvider(
+    prov: SubtitleProvider = OpenSubtitlesProvider(
         api_key=settings.opensubtitles_api_key,
         username=settings.opensubtitles_username,
         password=settings.opensubtitles_password,
@@ -252,7 +252,7 @@ async def handle_fetch_lyrics(
         )
     ).scalars().all()
 
-    prov = LRCLIBProvider(
+    prov: LyricsProvider = LRCLIBProvider(
         http_client=http_client,
         cache=ProviderResponseCache(session),
     )

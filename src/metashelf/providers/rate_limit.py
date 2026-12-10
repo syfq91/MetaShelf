@@ -3,6 +3,23 @@
 import asyncio
 import time
 
+_shared_limiters: dict[str, "AsyncRateLimiter"] = {}
+
+
+def get_shared_rate_limiter(name: str, calls_per_second: float) -> "AsyncRateLimiter":
+    """Return the process-wide limiter for ``name``, creating it on first use.
+
+    Providers are constructed per request/job, so a per-instance limiter
+    would reset its spacing for every caller and could not enforce the
+    provider's rate limit across concurrent requests. Sharing one limiter
+    per provider id makes throttling effective process-wide.
+    """
+    limiter = _shared_limiters.get(name)
+    if limiter is None:
+        limiter = AsyncRateLimiter(calls_per_second=calls_per_second)
+        _shared_limiters[name] = limiter
+    return limiter
+
 
 class AsyncRateLimiter:
     """Enforces a minimum interval between consecutive requests."""

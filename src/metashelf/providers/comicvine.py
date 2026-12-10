@@ -16,7 +16,7 @@ from metashelf.providers.base import (
     SearchQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 COMICVINE_API_BASE = "https://comicvine.gamespot.com/api"
 COMICVINE_USER_AGENT = f"MetaShelf/{__version__} (https://github.com/syfq91/MetaShelf)"
@@ -66,7 +66,7 @@ class ComicVineProvider:
         self._api_key = api_key.strip()
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=0.8)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=0.8)
 
     def _require_key(self) -> str:
         if not self._api_key:

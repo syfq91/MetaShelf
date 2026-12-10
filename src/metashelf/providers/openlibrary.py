@@ -13,7 +13,7 @@ from metashelf.providers.base import (
     SearchQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 OL_BASE = "https://openlibrary.org"
 OL_COVERS_BASE = "https://covers.openlibrary.org/b"
@@ -44,7 +44,7 @@ class OpenLibraryProvider:
     ) -> None:
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=2.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=2.0)
 
     async def _get_json(
         self,

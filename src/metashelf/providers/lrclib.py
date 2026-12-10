@@ -7,7 +7,7 @@ import httpx
 from metashelf import __version__
 from metashelf.providers.base import LyricsCandidate, LyricsQuery
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 LRCLIB_API_BASE = "https://lrclib.net/api"
 LRCLIB_USER_AGENT = f"MetaShelf/{__version__} (https://github.com/syfq91/MetaShelf)"
@@ -63,7 +63,7 @@ class LRCLIBProvider:
     ) -> None:
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=3.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=3.0)
 
     async def search(self, query: LyricsQuery) -> list[LyricsCandidate]:
         """Query LRCLIB /api/get first (with duration), then fallback to /api/search."""

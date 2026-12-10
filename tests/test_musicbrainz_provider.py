@@ -8,7 +8,7 @@ import respx
 from metashelf.domain.models import AlbumMetadata, ArtistMetadata
 from metashelf.providers.base import SearchQuery
 from metashelf.providers.musicbrainz import MusicBrainzProvider
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 FIXTURES = Path(__file__).parent / "fixtures" / "musicbrainz"
 
@@ -39,9 +39,11 @@ async def test_musicbrainz_artist_and_album_search_fetch() -> None:
     )
 
     async with httpx.AsyncClient() as client:
-        # Fast limiter in test while verifying default limiter is 1 req/s
+        # Fast limiter in test while verifying the default limiter is the
+        # shared process-wide 1 req/s limiter.
         default_provider = MusicBrainzProvider(http_client=client)
-        assert default_provider.rate_limiter_interval >= 1.0
+        assert default_provider._limiter is get_shared_rate_limiter("musicbrainz", 1.0)
+        assert default_provider._limiter._interval >= 1.0
 
         provider = MusicBrainzProvider(
             http_client=client,

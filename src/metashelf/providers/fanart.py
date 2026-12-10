@@ -13,7 +13,7 @@ from metashelf.providers.base import (
     SearchQuery,
 )
 from metashelf.providers.cache import ProviderResponseCache
-from metashelf.providers.rate_limit import AsyncRateLimiter
+from metashelf.providers.rate_limit import AsyncRateLimiter, get_shared_rate_limiter
 
 FANART_API_BASE = "https://webservice.fanart.tv/v3"
 
@@ -35,7 +35,7 @@ class FanartTVProvider:
         self._api_key = api_key.strip()
         self._http = http_client
         self._cache = cache
-        self._limiter = rate_limiter or AsyncRateLimiter(calls_per_second=3.0)
+        self._limiter = rate_limiter or get_shared_rate_limiter(self.id, calls_per_second=3.0)
 
     def _require_key(self) -> str:
         if not self._api_key:
