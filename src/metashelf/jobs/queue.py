@@ -29,7 +29,12 @@ async def enqueue_job(
     job_type: str,
     payload: dict[str, Any] | None = None,
 ) -> Job:
-    """Persist a new pending job in SQLite."""
+    """Persist a new pending job in SQLite.
+
+    Commits immediately (unlike other services): jobs enqueued by the
+    scheduler must be visible to the worker, which runs on its own
+    sessions, before any surrounding boundary transaction ends.
+    """
     job = Job(
         type=job_type,
         payload_json=json.dumps(payload or {}),

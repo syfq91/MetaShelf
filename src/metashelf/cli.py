@@ -50,6 +50,8 @@ async def rebuild_index(settings: Settings) -> int:
                     await scan_ebook_library(session, lib)
                 elif lib.type == LibraryType.COMIC.value:
                     await scan_comic_library(session, lib)
+                # Scanners flush; the CLI is the transaction boundary here.
+                await session.commit()
 
             total = await session.scalar(select(func.count()).select_from(Item))
             return int(total or 0)
