@@ -25,8 +25,8 @@ from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.parser import parse_show_folder_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.services.settings_store import SETTING_LANGUAGE, SETTING_TMDB_KEY, get_setting_value
 from metashelf.services.tv_save import save_episode_to_disk, save_show_to_disk
-from metashelf.web.routers.settings import SETTING_LANGUAGE, SETTING_TMDB_KEY, get_setting_value
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/tv", tags=["tv"])

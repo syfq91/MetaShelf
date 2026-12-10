@@ -34,7 +34,7 @@ from metashelf.services.movie_save import (
     save_movie_to_disk,
 )
 from metashelf.services.paths import PathTraversalError, resolve_within_root
-from metashelf.web.routers.settings import (
+from metashelf.services.settings_store import (
     SETTING_LANGUAGE,
     SETTING_MOVIE_NAMING,
     SETTING_TMDB_KEY,

@@ -11,7 +11,7 @@ from metashelf.db.models import Artwork, Item
 from metashelf.domain.models import ArtworkType
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.googlebooks import GoogleBooksProvider
-from metashelf.web.routers.settings import SETTING_GOODBOOKS_KEY, get_setting_value
+from metashelf.services.settings_store import SETTING_GOOGLE_BOOKS_KEY, get_setting_value
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 
 
@@ -22,7 +22,7 @@ async def get_google_books_provider(
     http_client: httpx.AsyncClient = request.app.state.http_client
     settings = request.app.state.settings
     api_key = await get_setting_value(
-        session, SETTING_GOODBOOKS_KEY, settings.google_books_api_key
+        session, SETTING_GOOGLE_BOOKS_KEY, settings.google_books_api_key
     )
     return GoogleBooksProvider(
         http_client=http_client,

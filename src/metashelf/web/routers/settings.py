@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.auth.deps import CurrentUser, DbSession, require_csrf
-from metashelf.db.models import Library, Setting
+from metashelf.db.models import Library
 from metashelf.domain.models import LibraryType
 from metashelf.jobs.scheduler import parse_cron_interval_seconds
 from metashelf.services.library_prefs import (
@@ -24,31 +24,20 @@ from metashelf.services.paths import (
     list_directories,
 )
 from metashelf.services.settings_backup import export_settings_bundle, import_settings_bundle
+from metashelf.services.settings_store import (
+    SETTING_GOOGLE_BOOKS_KEY,
+    SETTING_LANGUAGE,
+    SETTING_MOVIE_NAMING,
+    SETTING_TMDB_KEY,
+    get_setting_value,
+    set_setting_value,
+)
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-SETTING_TMDB_KEY = "tmdb_api_key"
-SETTING_GOODBOOKS_KEY = "google_books_api_key"
-SETTING_LANGUAGE = "metadata_language"
-SETTING_MOVIE_NAMING = "movie_naming_scheme"
-
-
-async def get_setting_value(session: AsyncSession, key: str, default: str = "") -> str:
-    row = await session.get(Setting, key)
-    if row is None:
-        return default
-    val = json.loads(row.value_json)
-    return str(val) if val is not None else default
-
-
-async def set_setting_value(session: AsyncSession, key: str, value: str) -> None:
-    row = await session.get(Setting, key)
-    encoded = json.dumps(value)
-    if row is None:
-        session.add(Setting(key=key, value_json=encoded))
-    else:
-        row.value_json = encoded
+# Backwards-compatible alias (the store is the canonical home for these).
+SETTING_GOODBOOKS_KEY = SETTING_GOOGLE_BOOKS_KEY
 
 
 async def _libraries_context(session: AsyncSession) -> dict[str, object]:
@@ -70,7 +59,7 @@ async def settings_page(
     settings = request.app.state.settings
     tmdb_key = await get_setting_value(session, SETTING_TMDB_KEY, settings.tmdb_api_key)
     google_books_key = await get_setting_value(
-        session, SETTING_GOODBOOKS_KEY, settings.google_books_api_key
+        session, SETTING_GOOGLE_BOOKS_KEY, settings.google_books_api_key
     )
     language = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
     naming = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
@@ -288,7 +277,7 @@ async def save_preferences(
         await set_setting_value(session, SETTING_TMDB_KEY, tmdb_api_key.strip())
     if google_books_api_key.strip():
         await set_setting_value(
-            session, SETTING_GOODBOOKS_KEY, google_books_api_key.strip()
+            session, SETTING_GOOGLE_BOOKS_KEY, google_books_api_key.strip()
         )
     await set_setting_value(session, SETTING_LANGUAGE, language.strip() or "en-US")
     if movie_naming in {"file", "folder"}:
