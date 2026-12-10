@@ -33,3 +33,41 @@ def test_parse_comic_filename(
     assert parsed.number == expected_number
     assert parsed.volume == expected_volume
     assert parsed.year == expected_year
+
+
+@pytest.mark.parametrize(
+    (
+        "rel_path",
+        "expected_series",
+        "expected_number",
+        "expected_volume",
+        "expected_year",
+        "expected_format",
+    ),
+    [
+        ("Batman/Batman #1-5 (2016).cbz", "Batman", "", None, 2016, ""),
+        ("Batman/Batman No. 7 [2016].cbz", "Batman", "7", None, 2016, ""),
+        ("Batman/Batman Issue 12AU (2020).cbz", "Batman", "12AU", None, 2020, ""),
+        ("Batman/Batman #12AU (2020).cbz", "Batman", "12AU", None, 2020, ""),
+        ("Batman/[Group] Batman Volume 2 #3 (2016).cbz", "Batman", "3", 2, 2016, ""),
+        ("Batman/Batman TPB (2016).cbz", "Batman", "", None, 2016, "Trade Paperback"),
+        ("Batman/Batman_HC_001_(2016).cbz", "Batman", "1", None, 2016, "Hard Cover"),
+        ("Batman/Batman 001 2016.cbz", "Batman", "1", None, 2016, ""),
+        ("Batman/Batman #1 (of 12) (2016).cbz", "Batman", "1", None, 2016, ""),
+        ("Batman/Batman.001.cbz", "Batman", "1", None, None, ""),
+    ],
+)
+def test_parse_comic_filename_extended_forms(
+    rel_path: str,
+    expected_series: str,
+    expected_number: str,
+    expected_volume: int | None,
+    expected_year: int | None,
+    expected_format: str,
+) -> None:
+    parsed = parse_comic_filename(rel_path)
+    assert parsed.series.lower() == expected_series.lower()
+    assert parsed.number == expected_number
+    assert parsed.volume == expected_volume
+    assert parsed.year == expected_year
+    assert parsed.format == expected_format

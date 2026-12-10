@@ -114,6 +114,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
             number=parsed.number,
             volume=parsed.volume,
             year=parsed.year,
+            format=parsed.format,
         )
         provider_ids: dict[str, str] = {}
         state = ItemState.UNMATCHED.value
