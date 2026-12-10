@@ -7,6 +7,9 @@ from pathlib import Path
 from lxml import etree
 
 from metashelf.domain.models import ComicMetadata
+from metashelf.readers._xml import element_text as _text
+from metashelf.readers._xml import int_or_none as _int_or_none
+from metashelf.readers._xml import split_csv as _split_csv
 
 KNOWN_COMICINFO_TAGS = {
     "Title",
@@ -39,21 +42,8 @@ class ParsedComicInfo:
     unknown_elements: list[etree._Element]
 
 
-def _text(el: etree._Element | None) -> str:
-    if el is None or el.text is None:
-        return ""
-    return el.text.strip()
 
 
-def _int_or_none(raw: str) -> int | None:
-    try:
-        return int(raw) if raw else None
-    except ValueError:
-        return None
-
-
-def _split_csv(raw: str) -> list[str]:
-    return [part.strip() for part in raw.split(",") if part.strip()]
 
 
 def read_comicinfo_bytes(data: bytes) -> ParsedComicInfo:

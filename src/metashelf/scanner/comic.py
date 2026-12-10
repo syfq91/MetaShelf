@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState
 from metashelf.readers.comicinfo_xml import read_cbz_embedded_comicinfo, read_comicinfo_file
-from metashelf.scanner.movie import ScanStats
+from metashelf.scanner._common import ScanStats
 from metashelf.scanner.parser import parse_comic_filename
 
 logger = logging.getLogger(__name__)

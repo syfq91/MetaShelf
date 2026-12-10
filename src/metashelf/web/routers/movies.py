@@ -32,7 +32,7 @@ from metashelf.services.movie_save import (
     revert_movie_from_disk,
     save_movie_to_disk,
 )
-from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.services.paths import resolve_within_root
 from metashelf.services.settings_store import (
     SETTING_LANGUAGE,
     SETTING_MOVIE_NAMING,
@@ -40,6 +40,8 @@ from metashelf.services.settings_store import (
     get_setting_value,
 )
 from metashelf.web.deps import DbSession
+from metashelf.web.routers._common import serve_artwork
+from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.subtitles import (
@@ -52,10 +54,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/movies", tags=["movies"])
 
 PAGE_SIZE = 50
-
-
-def _split_csv(raw: str) -> list[str]:
-    return [part.strip() for part in raw.split(",") if part.strip()]
 
 
 def _build_movie_query(
@@ -368,29 +366,7 @@ async def serve_movie_artwork(
     item_id: int,
     art_type: str,
 ) -> FileResponse:
-    """Serve an artwork image belonging to a movie safely within its library root."""
-    item = await session.get(Item, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Item not found")
-    library = await session.get(Library, item.library_id)
-    if library is None:
-        raise HTTPException(status_code=404, detail="Library not found")
-    art = (
-        await session.execute(
-            select(Artwork).where(Artwork.item_id == item.id, Artwork.type == art_type)
-        )
-    ).scalar_one_or_none()
-    if art is None:
-        raise HTTPException(status_code=404, detail="Artwork not found")
-
-    try:
-        file_path = resolve_within_root(art.rel_path, Path(library.root_path))
-    except PathTraversalError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-
-    if not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Artwork file missing on disk")
-    return FileResponse(file_path)
+    return await serve_artwork(session, item_id, art_type)
 
 
 # --- Scrape Modal (Task 6) ---

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
 from metashelf.readers.opf_ebook import read_epub_embedded_opf, read_opf_file
-from metashelf.scanner.movie import ScanStats
+from metashelf.scanner._common import ScanStats
 
 logger = logging.getLogger(__name__)
 

@@ -23,17 +23,14 @@ from metashelf.providers.base import MissingApiKeyError, ProviderError, SearchQu
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.parser import parse_show_folder_name
-from metashelf.services.paths import PathTraversalError, resolve_within_root
 from metashelf.services.settings_store import SETTING_LANGUAGE, SETTING_TMDB_KEY, get_setting_value
 from metashelf.services.tv_save import save_episode_to_disk, save_show_to_disk
 from metashelf.web.deps import DbSession
+from metashelf.web.routers._common import serve_artwork
+from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/tv", tags=["tv"])
-
-
-def _split_csv(raw: str) -> list[str]:
-    return [part.strip() for part in raw.split(",") if part.strip()]
 
 
 async def _load_show_tree(
@@ -322,28 +319,7 @@ async def serve_tv_artwork(
     item_id: int,
     art_type: str,
 ) -> FileResponse:
-    """Serve TV artwork safely within library root."""
-    item = await session.get(Item, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Item not found")
-    library = await session.get(Library, item.library_id)
-    if library is None:
-        raise HTTPException(status_code=404, detail="Library not found")
-    art = (
-        await session.execute(
-            select(Artwork).where(Artwork.item_id == item.id, Artwork.type == art_type)
-        )
-    ).scalar_one_or_none()
-    if art is None:
-        raise HTTPException(status_code=404, detail="Artwork not found")
-
-    try:
-        file_path = resolve_within_root(art.rel_path, Path(library.root_path))
-    except PathTraversalError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    if not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Artwork file missing")
-    return FileResponse(file_path)
+    return await serve_artwork(session, item_id, art_type)
 
 
 async def _get_tmdb_provider(request: Request, session: AsyncSession) -> TMDBProvider:

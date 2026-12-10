@@ -16,7 +16,7 @@ from metashelf.domain.models import (
     ShowMetadata,
 )
 from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
-from metashelf.scanner.movie import VIDEO_EXTENSIONS, ScanStats, _is_ignored_video
+from metashelf.scanner._common import VIDEO_EXTENSIONS, ScanStats, is_ignored_video
 from metashelf.scanner.parser import parse_show_folder_name, parse_tv_episode_filename
 
 logger = logging.getLogger(__name__)
@@ -103,7 +103,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
         if p.is_file()
         and p.suffix.lower() in VIDEO_EXTENSIONS
         and not p.name.startswith(".")
-        and not _is_ignored_video(p)
+        and not is_ignored_video(p)
     )
 
     shows_seen: dict[str, Item] = {}

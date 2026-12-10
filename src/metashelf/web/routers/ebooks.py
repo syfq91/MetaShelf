@@ -2,12 +2,11 @@
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
@@ -17,47 +16,15 @@ from metashelf.services.googlebooks_scrape import (
     get_google_books_provider,
     save_googlebooks_cover,
 )
-from metashelf.services.grouping import folder_group_name
-from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
+from metashelf.web.routers._common import detail_context, group_by_folder, serve_artwork
+from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.opf_ebook import write_opf
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ebooks", tags=["ebooks"])
-
-
-def _split_csv(raw: str) -> list[str]:
-    return [part.strip() for part in raw.split(",") if part.strip()]
-
-
-async def _ebook_detail_context(
-    session: AsyncSession,
-    item: Item,
-    toast: str | None = None,
-) -> dict[str, Any]:
-    arts = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
-    art_map = {a.type: a for a in arts}
-    meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
-    return {
-        "item": item,
-        "meta": meta,
-        "art_map": art_map,
-        "toast": toast,
-    }
-
-
-def _group_ebooks_by_folder(
-    items: list[Item],
-) -> list[tuple[str, list[tuple[Item, EbookMetadata]]]]:
-    groups: dict[str, list[tuple[Item, EbookMetadata]]] = {}
-    for item in items:
-        meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
-        group_name = folder_group_name(item.rel_path)
-        groups.setdefault(group_name, []).append((item, meta))
-    return sorted(groups.items(), key=lambda pair: pair[0].lower())
 
 
 @router.get("", response_class=HTMLResponse)
@@ -73,7 +40,7 @@ async def ebooks_index(
     if q.strip():
         stmt = stmt.where(Item.title.ilike(f"%{q.strip()}%"))
     items = list((await session.execute(stmt.order_by(Item.title.asc()))).scalars().all())
-    ebook_groups = _group_ebooks_by_folder(items)
+    ebook_groups = group_by_folder(items, EbookMetadata)
 
     selected_item: Item | None = None
     if selected_id is not None:
@@ -81,7 +48,9 @@ async def ebooks_index(
     elif items:
         selected_item = items[0]
 
-    detail_ctx = await _ebook_detail_context(session, selected_item) if selected_item else {}
+    detail_ctx = (
+        await detail_context(session, selected_item, EbookMetadata) if selected_item else {}
+    )
     return render_template(
         request,
         "ebooks/index.html",
@@ -106,7 +75,7 @@ async def ebook_detail_fragment(
     item = await session.get(Item, item_id)
     if item is None or item.kind != ItemKind.EBOOK.value:
         raise HTTPException(status_code=404, detail="Ebook not found")
-    ctx = await _ebook_detail_context(session, item)
+    ctx = await detail_context(session, item, EbookMetadata)
     return render_template(request, "ebooks/_detail.html", ctx)
 
 
@@ -151,7 +120,7 @@ async def ebook_edit(
     item.state = ItemState.DIRTY.value
     await session.commit()
 
-    ctx = await _ebook_detail_context(session, item, toast="Changes staged (dirty).")
+    ctx = await detail_context(session, item, EbookMetadata, toast="Changes staged (dirty).")
     return render_template(request, "ebooks/_detail.html", ctx)
 
 
@@ -199,7 +168,7 @@ async def ebook_save(
     item.state = ItemState.COMPLETE.value if has_cover else ItemState.MATCHED.value
     await session.commit()
 
-    ctx = await _ebook_detail_context(session, item, toast="Saved .opf sidecar to disk.")
+    ctx = await detail_context(session, item, EbookMetadata, toast="Saved .opf sidecar to disk.")
     return render_template(request, "ebooks/_detail.html", ctx)
 
 
@@ -337,9 +306,10 @@ async def ebook_scrape_apply(
     item.state = ItemState.DIRTY.value
     await session.commit()
 
-    ctx = await _ebook_detail_context(
+    ctx = await detail_context(
         session,
         item,
+        EbookMetadata,
         toast="Applied Google Books metadata. Click Save .opf to write.",
     )
     return render_template(request, "ebooks/_detail.html", ctx)
@@ -351,24 +321,4 @@ async def serve_ebook_artwork(
     item_id: int,
     art_type: str,
 ) -> FileResponse:
-    item = await session.get(Item, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Item not found")
-    library = await session.get(Library, item.library_id)
-    if library is None:
-        raise HTTPException(status_code=404, detail="Library not found")
-    art = (
-        await session.execute(
-            select(Artwork).where(Artwork.item_id == item.id, Artwork.type == art_type)
-        )
-    ).scalar_one_or_none()
-    if art is None:
-        raise HTTPException(status_code=404, detail="Artwork not found")
-
-    try:
-        file_path = resolve_within_root(art.rel_path, Path(library.root_path))
-    except PathTraversalError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
-    if not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Artwork missing")
-    return FileResponse(file_path)
+    return await serve_artwork(session, item_id, art_type)

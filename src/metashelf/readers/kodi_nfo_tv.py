@@ -6,6 +6,9 @@ from pathlib import Path
 from lxml import etree
 
 from metashelf.domain.models import ActorCredit, EpisodeMetadata, ShowMetadata
+from metashelf.readers._xml import element_text as _text
+from metashelf.readers._xml import float_or_none as _float_or_none
+from metashelf.readers._xml import int_or_none as _int_or_none
 
 KNOWN_TVSHOW_TAGS = {
     "title",
@@ -68,24 +71,7 @@ class ParsedEpisodeNfo:
     unknown_elements: list[list[etree._Element]]
 
 
-def _text(el: etree._Element | None) -> str:
-    if el is None or el.text is None:
-        return ""
-    return el.text.strip()
 
-
-def _int_or_none(raw: str) -> int | None:
-    try:
-        return int(raw) if raw else None
-    except ValueError:
-        return None
-
-
-def _float_or_none(raw: str) -> float | None:
-    try:
-        return float(raw) if raw else None
-    except ValueError:
-        return None
 
 
 def _read_ratings(root: etree._Element) -> tuple[float | None, int | None]:

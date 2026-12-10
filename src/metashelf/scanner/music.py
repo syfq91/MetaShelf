@@ -20,7 +20,7 @@ from metashelf.domain.models import (
     TrackMetadata,
 )
 from metashelf.readers.kodi_nfo_music import read_album_nfo, read_artist_nfo
-from metashelf.scanner.movie import ScanStats
+from metashelf.scanner._common import ScanStats
 
 logger = logging.getLogger(__name__)
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".wv"}

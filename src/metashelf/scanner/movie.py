@@ -1,7 +1,6 @@
 """Movie library scanner and NFO adoption."""
 import json
 import logging
-from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import select
@@ -10,21 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ItemKind, ItemState, MovieMetadata
 from metashelf.readers.kodi_nfo_movie import read_movie_nfo
+from metashelf.scanner._common import VIDEO_EXTENSIONS, ScanStats, is_ignored_video
 from metashelf.scanner.parser import parse_movie_filename
 
 logger = logging.getLogger(__name__)
-
-VIDEO_EXTENSIONS = {".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm"}
-IGNORED_FILENAMES = {"sample", "trailer"}
-
-
-@dataclass
-class ScanStats:
-    """Counts from a library scan run."""
-
-    added: int = 0
-    updated: int = 0
-    skipped: int = 0
 
 
 def find_movie_nfo(video_path: Path) -> Path | None:
@@ -61,11 +49,6 @@ def find_movie_artwork(video_path: Path) -> dict[str, Path]:
     return found
 
 
-def _is_ignored_video(path: Path) -> bool:
-    stem_lower = path.stem.lower()
-    return any(tok == stem_lower or stem_lower.endswith(f"-{tok}") for tok in IGNORED_FILENAMES)
-
-
 async def scan_movie_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a movie library root incrementally and adopt existing NFO/artwork."""
     root = Path(library.root_path).resolve()
@@ -84,7 +67,7 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
         if p.is_file()
         and p.suffix.lower() in VIDEO_EXTENSIONS
         and not p.name.startswith(".")
-        and not _is_ignored_video(p)
+        and not is_ignored_video(p)
     )
 
 
