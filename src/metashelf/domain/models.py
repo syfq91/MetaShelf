@@ -235,18 +235,88 @@ class EbookMetadata(BaseModel):
     googlebooks_id: str = ""
 
 
+class YesNo(StrEnum):
+    """ComicInfo `YesNo` enumeration (BlackAndWhite)."""
+
+    UNKNOWN = "Unknown"
+    NO = "No"
+    YES = "Yes"
+
+
+class Manga(StrEnum):
+    """ComicInfo `Manga` enumeration."""
+
+    UNKNOWN = "Unknown"
+    NO = "No"
+    YES = "Yes"
+    YES_AND_RIGHT_TO_LEFT = "YesAndRightToLeft"
+
+
+class AgeRating(StrEnum):
+    """ComicInfo `AgeRating` enumeration (v2.0)."""
+
+    UNKNOWN = "Unknown"
+    ADULTS_ONLY_18_PLUS = "Adults Only 18+"
+    EARLY_CHILDHOOD = "Early Childhood"
+    EVERYONE = "Everyone"
+    EVERYONE_10_PLUS = "Everyone 10+"
+    G = "G"
+    KIDS_TO_ADULTS = "Kids to Adults"
+    M = "M"
+    MA15_PLUS = "MA15+"
+    MATURE_17_PLUS = "Mature 17+"
+    PG = "PG"
+    R18_PLUS = "R18+"
+    RATING_PENDING = "Rating Pending"
+    TEEN = "Teen"
+    X18_PLUS = "X18+"
+
+
+class ComicPageType(StrEnum):
+    """ComicInfo `ComicPageType` enumeration (page attributes)."""
+
+    FRONT_COVER = "FrontCover"
+    INNER_COVER = "InnerCover"
+    ROUNDUP = "Roundup"
+    STORY = "Story"
+    ADVERTISEMENT = "Advertisement"
+    EDITORIAL = "Editorial"
+    LETTERS = "Letters"
+    PREVIEW = "Preview"
+    BACK_COVER = "BackCover"
+    OTHER = "Other"
+    DELETED = "Deleted"
+
+
+class ComicPageInfo(BaseModel):
+    """One `<Page>` entry inside ComicInfo `<Pages>` (v2.0)."""
+
+    image: int
+    types: list[ComicPageType] = Field(default_factory=lambda: [ComicPageType.STORY])
+    double_page: bool = False
+    image_size: int = 0
+    key: str = ""
+    bookmark: str = ""
+    image_width: int | None = None
+    image_height: int | None = None
+
+
 class ComicMetadata(BaseModel):
-    """Canonical normalized metadata for a comic issue (CBZ / ComicInfo.xml)."""
+    """Canonical normalized metadata for a comic issue (CBZ / ComicInfo.xml v2.0)."""
 
     title: str = ""
     series: str = ""
     number: str = ""  # Issue number string (e.g. "1", "1.5")
+    count: int | None = None
     volume: int | None = None
+    alternate_series: str = ""
+    alternate_number: str = ""
+    alternate_count: int | None = None
+    summary: str = ""
+    notes: str = ""
     year: int | None = None
     month: int | None = None
     day: int | None = None
-    publisher: str = ""
-    summary: str = ""
     writers: list[str] = Field(default_factory=list)
     artists: list[str] = Field(default_factory=list)  # Penciller / Inker / CoverArtist
     pencillers: list[str] = Field(default_factory=list)
@@ -255,9 +325,26 @@ class ComicMetadata(BaseModel):
     letterers: list[str] = Field(default_factory=list)
     cover_artists: list[str] = Field(default_factory=list)
     editors: list[str] = Field(default_factory=list)
+    publisher: str = ""
+    imprint: str = ""
     genres: list[str] = Field(default_factory=list)
-    page_count: int | None = None
     web: str = ""
+    page_count: int | None = None
+    language_iso: str = ""
+    format: str = ""
+    black_and_white: YesNo = YesNo.UNKNOWN
+    manga: Manga = Manga.UNKNOWN
+    characters: list[str] = Field(default_factory=list)
+    teams: list[str] = Field(default_factory=list)
+    locations: list[str] = Field(default_factory=list)
+    scan_information: str = ""
+    story_arc: str = ""
+    series_group: str = ""
+    age_rating: AgeRating = AgeRating.UNKNOWN
+    pages: list[ComicPageInfo] = Field(default_factory=list)
+    community_rating: float | None = Field(default=None, ge=0, le=5)
+    main_character_or_team: str = ""
+    review: str = ""
     comicvine_volume_id: str = ""
     comicvine_issue_id: str = ""
 

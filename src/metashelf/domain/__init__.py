@@ -2,9 +2,12 @@
 
 from metashelf.domain.models import (
     ActorCredit,
+    AgeRating,
     AlbumMetadata,
     ArtistMetadata,
     ComicMetadata,
+    ComicPageInfo,
+    ComicPageType,
     EbookMetadata,
     EpisodeMetadata,
     ItemKind,
@@ -12,22 +15,28 @@ from metashelf.domain.models import (
     JobStatus,
     JobType,
     LibraryType,
+    Manga,
     MovieMetadata,
     NormalizedMetadata,
     SeasonMetadata,
     ShowMetadata,
     TrackInfo,
     TrackMetadata,
+    YesNo,
 )
 
 __all__ = [
     "ActorCredit",
+    "AgeRating",
     "AlbumMetadata",
     "ArtistMetadata",
     "ComicMetadata",
+    "ComicPageInfo",
+    "ComicPageType",
     "EbookMetadata",
     "EpisodeMetadata",
     "ItemKind",
+    "Manga",
     "ItemState",
     "JobStatus",
     "JobType",
@@ -38,4 +47,5 @@ __all__ = [
     "ShowMetadata",
     "TrackInfo",
     "TrackMetadata",
+    "YesNo",
 ]

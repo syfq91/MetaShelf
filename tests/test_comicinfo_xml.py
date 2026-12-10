@@ -7,6 +7,7 @@ from pathlib import Path
 from lxml import etree
 from PIL import Image
 
+from metashelf.domain.models import Manga
 from metashelf.readers.comicinfo_xml import read_comicinfo_file
 from metashelf.writers.comic_cover import extract_cbz_first_page_cover
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
@@ -26,7 +27,8 @@ def test_comicinfo_golden_round_trip_and_bak(tmp_path: Path) -> None:
     assert parsed.metadata.number == "1"
     assert parsed.metadata.volume == 3
     assert parsed.metadata.writers == ["Tom King"]
-    assert [el.tag for el in parsed.unknown_elements] == ["Manga"]
+    assert parsed.metadata.manga is Manga.NO
+    assert parsed.unknown_elements == []
 
     out = tmp_path / "Batman #001 (2016).xml"
     out.write_text("<ComicInfo><Title>Old</Title></ComicInfo>", encoding="utf-8")
