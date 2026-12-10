@@ -66,7 +66,7 @@ def _validate_image(data: bytes) -> tuple[int, int]:
         return img2.size
 
 
-async def _download_capped(
+async def download_bytes_capped(
     http_client: httpx.AsyncClient,
     url: str,
     allow_redirects: bool,
@@ -114,7 +114,7 @@ async def download_artwork(
 ) -> DownloadedArtwork:
     """Download, validate, and atomically save artwork to target."""
     try:
-        data = await _download_capped(http_client, url, allow_redirects)
+        data = await download_bytes_capped(http_client, url, allow_redirects)
     except httpx.HTTPError as exc:
         raise ArtworkDownloadError(f"Failed to download artwork from {url}: {exc}") from exc
 
