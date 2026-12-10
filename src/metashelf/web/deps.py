@@ -19,7 +19,7 @@ async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
     async with session_factory() as session:
         try:
             yield session
-        except Exception:
+        except Exception:  # noqa: BLE001
             await session.rollback()
             raise
         await session.commit()

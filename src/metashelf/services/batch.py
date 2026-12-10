@@ -18,7 +18,7 @@ from metashelf.providers.tmdb import TMDBProvider
 from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 from metashelf.scanner.movie import find_movie_nfo
 from metashelf.services.movie_save import resolve_movie_nfo_target, save_movie_to_disk
-from metashelf.services.paths import PathTraversalError, resolve_within_root
+from metashelf.services.paths import resolve_within_root
 from metashelf.writers.kodi_nfo_movie import render_movie_nfo
 
 logger = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ def _compute_movie_nfo_diff(
         try:
             parsed = read_movie_nfo(target_nfo)
             unknown_elements = parsed.unknown_elements
-        except Exception:
+        except Exception:  # noqa: BLE001
             logger.warning('Failed to read existing movie NFO in batch preview', exc_info=True)
             unknown_elements = None
 
@@ -125,7 +125,8 @@ async def preview_batch_diff(
             try:
                 preview = _compute_movie_nfo_diff(item, lib, naming_scheme=naming_scheme)
                 result.previews.append(preview)
-            except (PathTraversalError, Exception) as exc:
+            except Exception as exc:  # noqa: BLE001 - per-item preview failure, surfaced in result
+                logger.warning("Batch preview failed for item %s: %s", item.id, exc, exc_info=True)
                 result.errors.append(f"{item.title or item.id}: {exc}")
         elif action == "auto_match":
             will_match = item.state == ItemState.UNMATCHED.value
@@ -197,7 +198,7 @@ async def execute_batch_action(
                         status="saved",
                     )
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("Batch action failed for item %s: %s", item.id, exc, exc_info=True)
                 result.errors.append(f"{item.title or item.id}: {exc}")
     elif action == "auto_match":
@@ -242,7 +243,7 @@ async def execute_batch_action(
                 except MissingApiKeyError as exc:
                     result.errors.append(str(exc))
                     break
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.warning(
                         "Batch action failed for item %s: %s", item.id, exc, exc_info=True,
                     )

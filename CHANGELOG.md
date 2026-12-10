@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Code-quality audit cleanup: removed the dead pre-LAN auth subsystem (`User` table dropped via migration 0002, along with the write-only `item.scanned_at` column), deleted the unwired TheTVDB provider and wired fanart.tv into TV artwork filling (new Settings field), atomic job claiming with working cancellation, SQL-side scheduler library filtering and a self-restarting watcher, shared provider rate limiting with retry backoff, streamed/capped artwork downloads with per-hop redirect validation, logging at previously silent exception sites (ruff `BLE` now enforced), deduplicated reader/scanner/router helpers, `JobType`/`JobStatus` enums, and pagination (50/page infinite scroll) for the TV, music, ebooks and comics indexes.
+
 ## [0.1.0] - 2026-11-27
 
 ### Added

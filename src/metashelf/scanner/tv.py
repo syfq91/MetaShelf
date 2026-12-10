@@ -137,7 +137,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                         show_provider_ids["imdb"] = show_meta.imdb_id
                     if show_provider_ids or show_meta.plot:
                         show_state = ItemState.MATCHED.value
-                except Exception:
+                except Exception:  # noqa: BLE001
                     logger.warning('Failed to parse existing TV sidecar', exc_info=True)
                     show_state = ItemState.ERROR.value
 
@@ -238,7 +238,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                     ep_provider_ids["imdb"] = ep_meta.imdb_id
                 if ep_provider_ids or ep_meta.plot:
                     ep_state = ItemState.MATCHED.value
-            except Exception:
+            except Exception:  # noqa: BLE001
                 logger.warning('Failed to parse existing TV sidecar', exc_info=True)
                 ep_state = ItemState.ERROR.value
 

@@ -109,7 +109,7 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
                     if provider_ids or meta.plot
                     else ItemState.UNMATCHED.value
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001
                 logger.warning('Failed to parse existing movie NFO sidecar', exc_info=True)
                 state = ItemState.ERROR.value
 

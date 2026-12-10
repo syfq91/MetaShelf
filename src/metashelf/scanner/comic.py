@@ -70,7 +70,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                     meta.number = parsed.number
                 if meta.summary or meta.publisher or meta.writers:
                     state = ItemState.MATCHED.value
-            except Exception:
+            except Exception:  # noqa: BLE001
                 logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 state = ItemState.ERROR.value
         else:
@@ -82,7 +82,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                         meta.series = parsed.series
                     if not meta.number:
                         meta.number = parsed.number
-            except Exception:
+            except Exception:  # noqa: BLE001
                 logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 pass
 

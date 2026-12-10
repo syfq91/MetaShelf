@@ -163,6 +163,7 @@ async def jobs_stream(
     session_factory = request.app.state.session_factory
 
     async def event_generator() -> AsyncIterator[str]:
+        last_payload: str | None = None
         while True:
             if await request.is_disconnected():
                 break
@@ -180,7 +181,10 @@ async def jobs_stream(
                     }
                     for j in jobs
                 ]
-            yield f"event: jobs\ndata: {json.dumps(payload)}\n\n"
+            encoded = json.dumps(payload)
+            if encoded != last_payload:
+                last_payload = encoded
+                yield f"event: jobs\ndata: {encoded}\n\n"
             await worker.wait_for_update(timeout=3.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

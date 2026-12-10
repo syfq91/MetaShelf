@@ -23,7 +23,7 @@ def atomic_write_bytes(target: Path, data: bytes) -> None:
             shutil.copy2(target, bak_path)
 
         os.replace(tmp_path, target)
-    except Exception:
+    except Exception:  # noqa: BLE001
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
         raise

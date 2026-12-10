@@ -22,7 +22,7 @@ async def export_settings_bundle(session: AsyncSession) -> dict[str, Any]:
     for row in settings_rows:
         try:
             settings_map[row.key] = json.loads(row.value_json)
-        except Exception:
+        except Exception:  # noqa: BLE001
             logger.warning('Non-JSON setting value exported raw', exc_info=True)
             settings_map[row.key] = row.value_json
 

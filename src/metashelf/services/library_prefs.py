@@ -33,7 +33,7 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
     if row is not None:
         try:
             return LibraryPreferences.model_validate_json(row.value_json)
-        except Exception:
+        except Exception:  # noqa: BLE001
             logger.warning(
                 'Stored setting value is corrupt; falling back to defaults', exc_info=True,
             )
@@ -48,7 +48,7 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
             val = json.loads(lang_row.value_json)
             if isinstance(val, str) and val.strip():
                 language = val.strip()
-        except Exception:
+        except Exception:  # noqa: BLE001
             logger.warning(
                 'Stored setting value is corrupt; falling back to defaults', exc_info=True,
             )
@@ -58,7 +58,7 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
             val = json.loads(naming_row.value_json)
             if val in ("file", "movie_nfo"):
                 naming_scheme = val
-        except Exception:
+        except Exception:  # noqa: BLE001
             logger.warning(
                 'Stored setting value is corrupt; falling back to defaults', exc_info=True,
             )
