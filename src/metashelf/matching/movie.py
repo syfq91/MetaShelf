@@ -1,6 +1,6 @@
 """Movie candidate scoring and auto-matching."""
-
 import json
+import logging
 import re
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -16,6 +16,8 @@ from metashelf.scanner.parser import parse_movie_filename
 from metashelf.services.movie_save import resolve_movie_artwork_target, save_movie_to_disk
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
+
+logger = logging.getLogger(__name__)
 
 
 def _normalize_title(title: str) -> str:
@@ -146,8 +148,8 @@ async def auto_match_movie_item(
                 existing_art.source_url = cand.url
                 existing_art.width = dl.width
                 existing_art.height = dl.height
-        except ArtworkDownloadError:
-            pass
+        except ArtworkDownloadError as exc:
+            logger.warning("Artwork download failed: %s", exc)
 
     await save_movie_to_disk(session, item, library, naming_scheme=naming_scheme)
     return True

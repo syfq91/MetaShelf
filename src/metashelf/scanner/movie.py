@@ -1,6 +1,6 @@
 """Movie library scanner and NFO adoption."""
-
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +11,8 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ItemKind, ItemState, MovieMetadata
 from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
+
+logger = logging.getLogger(__name__)
 
 VIDEO_EXTENSIONS = {".mkv", ".mp4", ".avi", ".mov", ".m4v", ".wmv", ".ts", ".webm"}
 IGNORED_FILENAMES = {"sample", "trailer"}
@@ -125,6 +127,7 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
                     else ItemState.UNMATCHED.value
                 )
             except Exception:
+                logger.warning('Failed to parse existing movie NFO sidecar', exc_info=True)
                 state = ItemState.ERROR.value
 
         if existing is None:

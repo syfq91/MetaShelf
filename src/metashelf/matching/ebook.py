@@ -1,6 +1,6 @@
 """Ebook ISBN-first matching and sidecar writing."""
-
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -16,6 +16,8 @@ from metashelf.readers.opf_ebook import read_opf_file
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.opf_ebook import write_opf
+
+logger = logging.getLogger(__name__)
 
 
 async def auto_match_ebook_library(
@@ -96,6 +98,9 @@ async def auto_match_ebook_library(
             try:
                 unknown = read_opf_file(opf_path).unknown_elements
             except Exception:
+                logger.warning(
+                    'Failed to read existing OPF; unknown elements not preserved', exc_info=True,
+                )
                 unknown = None
 
         write_opf(opf_path, fetched, unknown_elements=unknown)
@@ -139,8 +144,8 @@ async def auto_match_ebook_library(
                     existing_art.width = dl.width
                     existing_art.height = dl.height
                 has_cover = True
-            except ArtworkDownloadError:
-                pass
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
 
         item.state = ItemState.COMPLETE.value if has_cover else ItemState.MATCHED.value
         matched_count += 1

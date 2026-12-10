@@ -1,6 +1,6 @@
 """TV show/episode sidecar save and batch episode fetch services."""
-
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -24,7 +24,7 @@ from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_tv import write_episode_nfo, write_tvshow_nfo
 
-
+logger = logging.getLogger(__name__)
 async def _upsert_artwork_record(
     session: AsyncSession,
     item_id: int,
@@ -72,6 +72,9 @@ async def save_show_to_disk(
         try:
             unknown = read_tvshow_nfo(nfo_path).unknown_elements
         except Exception:
+            logger.warning(
+                'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
+            )
             unknown = None
 
     meta = ShowMetadata.model_validate_json(show_item.metadata_json or "{}")
@@ -114,6 +117,9 @@ async def save_episode_to_disk(
         try:
             unknown = read_episode_nfo(nfo_path).unknown_elements
         except Exception:
+            logger.warning(
+                'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
+            )
             unknown = None
 
     meta = EpisodeMetadata.model_validate_json(ep_item.metadata_json or "{}")
@@ -186,8 +192,8 @@ async def fill_missing_show_artwork_from_fanart(
                 dl.height,
             )
             downloaded += 1
-        except ArtworkDownloadError:
-            pass
+        except ArtworkDownloadError as exc:
+            logger.warning("Artwork download failed: %s", exc)
     return downloaded
 
 
@@ -229,8 +235,8 @@ async def fetch_all_episodes_for_show(
                     dl.width,
                     dl.height,
                 )
-            except ArtworkDownloadError:
-                pass
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
 
     # Fill artwork types TMDB doesn't provide (banner, logo, ...) from fanart.tv.
     await fill_missing_show_artwork_from_fanart(
@@ -269,8 +275,8 @@ async def fetch_all_episodes_for_show(
                     dl.height,
                 )
                 season_item.state = ItemState.COMPLETE.value
-            except ArtworkDownloadError:
-                pass
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
 
         # Fetch season episodes from TMDB
         remote_eps = await provider.fetch_season_episodes(
@@ -321,8 +327,8 @@ async def fetch_all_episodes_for_show(
                         dl.width,
                         dl.height,
                     )
-                except ArtworkDownloadError:
-                    pass
+                except ArtworkDownloadError as exc:
+                    logger.warning("Artwork download failed: %s", exc)
 
             await save_episode_to_disk(session, ep_item, library, episode_blocks=matched_blocks)
             updated_episodes += 1

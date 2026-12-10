@@ -1,6 +1,6 @@
 """Background job handlers."""
-
 import hashlib
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -53,7 +53,7 @@ from metashelf.writers.subtitles import (
     write_subtitle_file,
 )
 
-
+logger = logging.getLogger(__name__)
 async def _job_is_cancelled(session: AsyncSession, job: Job) -> bool:
     """Refresh the job row and report whether cancellation was requested."""
     await session.refresh(job)
@@ -226,7 +226,7 @@ async def handle_fetch_subtitles(
                     )
                 )
             except SubtitleExistsError:
-                pass
+                logger.debug("Subtitle already exists for %s; skipping", item.rel_path)
 
         job.progress = idx
         await session.commit()
@@ -303,7 +303,7 @@ async def handle_fetch_lyrics(
                     )
                 )
             except LyricsExistsError:
-                pass
+                logger.debug("Lyrics already exist for %s; skipping", track.rel_path)
 
         job.progress = idx
         await session.commit()

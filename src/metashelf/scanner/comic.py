@@ -1,6 +1,6 @@
 """Comic (.cbz) library scanner with embedded ComicInfo.xml and sidecar adoption."""
-
 import json
+import logging
 from pathlib import Path
 
 from sqlalchemy import select
@@ -11,6 +11,8 @@ from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemSt
 from metashelf.readers.comicinfo_xml import read_cbz_embedded_comicinfo, read_comicinfo_file
 from metashelf.scanner.movie import ScanStats
 from metashelf.scanner.parser import parse_comic_filename
+
+logger = logging.getLogger(__name__)
 
 
 async def scan_comic_library(session: AsyncSession, library: Library) -> ScanStats:
@@ -69,6 +71,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                 if meta.summary or meta.publisher or meta.writers:
                     state = ItemState.MATCHED.value
             except Exception:
+                logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 state = ItemState.ERROR.value
         else:
             try:
@@ -80,6 +83,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                     if not meta.number:
                         meta.number = parsed.number
             except Exception:
+                logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 pass
 
         display_title = meta.title or f"{meta.series} #{meta.number}".strip()

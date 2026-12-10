@@ -1,8 +1,8 @@
 """Batch operations with dry-run and unified diff preview."""
-
 from __future__ import annotations
 
 import difflib
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +20,8 @@ from metashelf.scanner.movie import find_movie_nfo
 from metashelf.services.movie_save import resolve_movie_nfo_target, save_movie_to_disk
 from metashelf.services.paths import PathTraversalError, resolve_within_root
 from metashelf.writers.kodi_nfo_movie import render_movie_nfo
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -65,6 +67,7 @@ def _compute_movie_nfo_diff(
             parsed = read_movie_nfo(target_nfo)
             unknown_elements = parsed.unknown_elements
         except Exception:
+            logger.warning('Failed to read existing movie NFO in batch preview', exc_info=True)
             unknown_elements = None
 
     meta = MovieMetadata.model_validate_json(item.metadata_json)
@@ -195,6 +198,7 @@ async def execute_batch_action(
                     )
                 )
             except Exception as exc:
+                logger.warning("Batch action failed for item %s: %s", item.id, exc, exc_info=True)
                 result.errors.append(f"{item.title or item.id}: {exc}")
     elif action == "auto_match":
         if not tmdb_api_key:
@@ -239,6 +243,9 @@ async def execute_batch_action(
                     result.errors.append(str(exc))
                     break
                 except Exception as exc:
+                    logger.warning(
+                        "Batch action failed for item %s: %s", item.id, exc, exc_info=True,
+                    )
                     result.errors.append(f"{item.title or item.id}: {exc}")
         finally:
             if owns_client:

@@ -1,13 +1,16 @@
 """Per-library preferences stored in the `setting` table (ADR 0008)."""
-
 from __future__ import annotations
 
+import json
+import logging
 from typing import Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Setting
+
+logger = logging.getLogger(__name__)
 
 
 class LibraryPreferences(BaseModel):
@@ -31,6 +34,9 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
         try:
             return LibraryPreferences.model_validate_json(row.value_json)
         except Exception:
+            logger.warning(
+                'Stored setting value is corrupt; falling back to defaults', exc_info=True,
+            )
             pass
 
     lang_row = await session.get(Setting, "metadata_language")
@@ -39,21 +45,23 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
     naming_scheme: Literal["file", "movie_nfo"] = "file"
     if lang_row is not None:
         try:
-            import json
-
             val = json.loads(lang_row.value_json)
             if isinstance(val, str) and val.strip():
                 language = val.strip()
         except Exception:
+            logger.warning(
+                'Stored setting value is corrupt; falling back to defaults', exc_info=True,
+            )
             pass
     if naming_row is not None:
         try:
-            import json
-
             val = json.loads(naming_row.value_json)
             if val in ("file", "movie_nfo"):
                 naming_scheme = val
         except Exception:
+            logger.warning(
+                'Stored setting value is corrupt; falling back to defaults', exc_info=True,
+            )
             pass
     return LibraryPreferences(naming_scheme=naming_scheme, language=language)
 

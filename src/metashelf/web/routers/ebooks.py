@@ -1,6 +1,6 @@
 """Ebooks library view, detail editor (series, multiple authors, ISBN), and OPF saving."""
-
 import json
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -23,6 +23,7 @@ from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.opf_ebook import write_opf
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ebooks", tags=["ebooks"])
 
 
@@ -179,6 +180,9 @@ async def ebook_save(
         try:
             unknown = read_opf_file(opf_path).unknown_elements
         except Exception:
+            logger.warning(
+                'Failed to read existing OPF; unknown elements not preserved', exc_info=True,
+            )
             unknown = None
 
     meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")

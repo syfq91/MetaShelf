@@ -1,6 +1,6 @@
 """Music library scanner using folder structure and mutagen audio tags."""
-
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from metashelf.domain.models import (
 from metashelf.readers.kodi_nfo_music import read_album_nfo, read_artist_nfo
 from metashelf.scanner.movie import ScanStats
 
+logger = logging.getLogger(__name__)
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".wv"}
 _YEAR_RE = re.compile(r"\((\d{4})\)\s*$")
 _TRACK_PREFIX_RE = re.compile(r"^(\d{1,3})\s*[-._]\s*(.+)$")
@@ -70,6 +71,7 @@ def read_audio_tags(path: Path) -> TrackMetadata:
     try:
         audio = MutagenFile(path, easy=True)
     except Exception:
+        logger.warning('Failed to parse/read music sidecar or audio tags', exc_info=True)
         audio = None
 
     if audio is None:
@@ -174,6 +176,9 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                         a_pids["musicbrainz"] = a_meta.musicbrainz_artist_id
                         a_state = ItemState.MATCHED.value
                 except Exception:
+                    logger.warning(
+                        'Failed to parse/read music sidecar or audio tags', exc_info=True,
+                    )
                     a_state = ItemState.ERROR.value
 
             artist_item = Item(
@@ -225,6 +230,9 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                         alb_pids["musicbrainz"] = alb_meta.musicbrainz_album_id
                         alb_state = ItemState.MATCHED.value
                 except Exception:
+                    logger.warning(
+                        'Failed to parse/read music sidecar or audio tags', exc_info=True,
+                    )
                     alb_state = ItemState.ERROR.value
 
             album_item = Item(

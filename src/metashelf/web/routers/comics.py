@@ -1,6 +1,6 @@
 """Comics library view (series-grouped list), detail editor, and ComicInfo.xml saving."""
-
 import json
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -23,6 +23,7 @@ from metashelf.web.deps import DbSession
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/comics", tags=["comics"])
 
 
@@ -177,6 +178,9 @@ async def comic_save(
         try:
             unknown = read_comicinfo_file(xml_path).unknown_elements
         except Exception:
+            logger.warning(
+                "Failed to read existing ComicInfo.xml", exc_info=True,
+            )
             unknown = None
 
     meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")

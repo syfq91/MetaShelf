@@ -1,6 +1,6 @@
 """Movies library view, detail editor, artwork serving, and scrape modal routes."""
-
 import json
+import logging
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -48,6 +48,7 @@ from metashelf.writers.subtitles import (
     write_subtitle_file,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/movies", tags=["movies"])
 
 PAGE_SIZE = 50
@@ -623,8 +624,8 @@ async def scrape_apply(
                     existing_art.source_url = url
                     existing_art.width = dl.width
                     existing_art.height = dl.height
-            except ArtworkDownloadError:
-                pass
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
 
     await session.commit()
     ctx = await _detail_context(

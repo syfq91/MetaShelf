@@ -1,6 +1,6 @@
 """Comic series-to-volume and issue auto-matching via Comic Vine."""
-
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -16,6 +16,8 @@ from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, DownloadedArtwork, download_artwork
 from metashelf.writers.comic_cover import extract_cbz_first_page_cover
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
+
+logger = logging.getLogger(__name__)
 
 
 def _normalize_issue_key(raw: str) -> str:
@@ -88,6 +90,9 @@ async def auto_match_comic_library(
                 try:
                     unknown = read_comicinfo_file(xml_path).unknown_elements
                 except Exception:
+                    logger.warning(
+                        "Failed to read existing ComicInfo.xml", exc_info=True,
+                    )
                     unknown = None
 
             write_comicinfo_xml(xml_path, fetched, unknown_elements=unknown)

@@ -1,8 +1,8 @@
 """Export and import of MetaShelf settings and library definitions."""
-
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Library, Setting
 from metashelf.domain.models import LibraryType
+
+logger = logging.getLogger(__name__)
 
 
 async def export_settings_bundle(session: AsyncSession) -> dict[str, Any]:
@@ -21,6 +23,7 @@ async def export_settings_bundle(session: AsyncSession) -> dict[str, Any]:
         try:
             settings_map[row.key] = json.loads(row.value_json)
         except Exception:
+            logger.warning('Non-JSON setting value exported raw', exc_info=True)
             settings_map[row.key] = row.value_json
 
     libraries = list((await session.scalars(select(Library).order_by(Library.id))).all())

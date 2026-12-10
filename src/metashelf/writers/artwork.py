@@ -50,7 +50,7 @@ def validate_artwork_url(url: str) -> None:
         ):
             raise ArtworkDownloadError(f"Refused non-public artwork IP: {host}")
     except ValueError:
-        pass
+        pass  # hostname, not an IP literal — nothing more to check at this layer
 
 
 async def download_artwork(

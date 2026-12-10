@@ -1,6 +1,6 @@
 """TV show, season, and episode library scanner."""
-
 import json
+import logging
 from pathlib import Path
 
 from sqlalchemy import select
@@ -19,7 +19,7 @@ from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
 from metashelf.scanner.movie import VIDEO_EXTENSIONS, ScanStats, _is_ignored_video
 from metashelf.scanner.parser import parse_show_folder_name, parse_tv_episode_filename
 
-
+logger = logging.getLogger(__name__)
 def _show_dir_for_episode(root: Path, video_path: Path) -> Path:
     """Resolve the show folder directly under root."""
     rel_parts = video_path.relative_to(root).parts
@@ -138,6 +138,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                     if show_provider_ids or show_meta.plot:
                         show_state = ItemState.MATCHED.value
                 except Exception:
+                    logger.warning('Failed to parse existing TV sidecar', exc_info=True)
                     show_state = ItemState.ERROR.value
 
             show_item = Item(
@@ -238,6 +239,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
                 if ep_provider_ids or ep_meta.plot:
                     ep_state = ItemState.MATCHED.value
             except Exception:
+                logger.warning('Failed to parse existing TV sidecar', exc_info=True)
                 ep_state = ItemState.ERROR.value
 
         if existing_ep is None:

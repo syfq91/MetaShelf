@@ -1,5 +1,5 @@
 """Shared helpers for manual Google Books search & metadata apply (ebooks and comics)."""
-
+import logging
 from pathlib import Path
 
 import httpx
@@ -13,6 +13,8 @@ from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.googlebooks import GoogleBooksProvider
 from metashelf.services.settings_store import SETTING_GOOGLE_BOOKS_KEY, get_setting_value
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
+
+logger = logging.getLogger(__name__)
 
 
 async def get_google_books_provider(
@@ -47,7 +49,8 @@ async def save_googlebooks_cover(
         return
     try:
         dl = await download_artwork(http_client, arts[0].url, cover_path)
-    except ArtworkDownloadError:
+    except ArtworkDownloadError as exc:
+        logger.warning("Google Books cover download failed: %s", exc)
         return
 
     rel_art = str(cover_path.resolve().relative_to(root.resolve()))

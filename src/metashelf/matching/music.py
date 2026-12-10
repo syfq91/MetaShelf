@@ -1,6 +1,6 @@
 """Music artist and album release disambiguation and auto-matching."""
-
 import json
+import logging
 import re
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -25,7 +25,7 @@ from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_music import write_album_nfo, write_artist_nfo
 
-
+logger = logging.getLogger(__name__)
 def _norm(s: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9\s]", " ", s.lower()).split())
 
@@ -234,8 +234,8 @@ async def auto_match_music_library(
                     existing_art.width = dl.width
                     existing_art.height = dl.height
                 has_cover = True
-            except ArtworkDownloadError:
-                pass
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
 
         alb_item.state = ItemState.COMPLETE.value if has_cover else ItemState.MATCHED.value
         matched_count += 1

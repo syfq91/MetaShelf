@@ -1,6 +1,6 @@
 """Movie sidecar save, revert, and path helpers."""
-
 import json
+import logging
 from pathlib import Path
 
 from sqlalchemy import select
@@ -13,6 +13,8 @@ from metashelf.scanner.movie import find_movie_artwork, find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.kodi_nfo_movie import write_movie_nfo
+
+logger = logging.getLogger(__name__)
 
 
 def resolve_movie_nfo_target(video_path: Path, naming_scheme: str = "file") -> Path:
@@ -52,6 +54,9 @@ async def save_movie_to_disk(
         try:
             unknown_elements = read_movie_nfo(existing_nfo).unknown_elements
         except Exception:
+            logger.warning(
+                'Failed to read existing movie NFO; unknown elements not preserved', exc_info=True,
+            )
             unknown_elements = None
 
     target_nfo = existing_nfo or resolve_movie_nfo_target(video_path, naming_scheme)
