@@ -1,0 +1,15 @@
+.git
+.venv
+node_modules
+media
+config
+tests
+__pycache__
+*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.commandcode
+.github
+docs
+.pre-commit-config.yaml

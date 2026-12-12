@@ -1,0 +1,13 @@
+{
+  "name": "metashelf-css",
+  "private": true,
+  "description": "Tailwind CSS and DaisyUI build for MetaShelf",
+  "scripts": {
+    "build:css": "tailwindcss -i src/metashelf/web/static/input.css -o src/metashelf/web/static/app.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.3",
+    "tailwindcss": "4.3.5"
+  }
+}

@@ -1,7 +1,8 @@
 # Stage 1: Build Tailwind CSS + DaisyUI 5
 FROM node:22-slim AS css-builder
 WORKDIR /build
-RUN npm init -y && npm install -D tailwindcss @tailwindcss/cli daisyui@latest
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY src/metashelf/web/static/input.css ./input.css
 COPY src/metashelf/web/templates ./templates
 RUN npx @tailwindcss/cli -i ./input.css -o ./app.css --minify
@@ -11,7 +12,13 @@ FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    METASHELF_CONFIG_DIR=/config
+    METASHELF_CONFIG_DIR=/config \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/app/.venv/bin:$PATH"
+
+COPY --from=ghcr.io/astral-sh/uv:0.10.7 /uv /uvx /bin/
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gosu \
@@ -21,11 +28,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN groupadd -g 1000 metashelf && useradd -u 1000 -g 1000 -m -s /bin/bash metashelf
 
 WORKDIR /app
-COPY pyproject.toml README.md alembic.ini ./
+COPY pyproject.toml uv.lock README.md alembic.ini ./
+RUN uv sync --frozen --no-dev --no-install-project
+
 COPY src ./src
 COPY --from=css-builder /build/app.css ./src/metashelf/web/static/app.css
-
-RUN pip install --no-cache-dir .
+RUN uv sync --frozen --no-dev
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh

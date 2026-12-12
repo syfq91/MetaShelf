@@ -1,5 +1,6 @@
 services:
   metashelf:
+    build: .
     image: ghcr.io/syfq91/metashelf:latest
     container_name: metashelf
     restart: unless-stopped

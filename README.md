@@ -19,20 +19,34 @@ Self-hosted metadata manager for **movies**, **TV shows**, **music**, **ebooks (
 
 ```bash
 # Edit environment variables in docker-compose.yml as needed
-docker compose up -d
+docker compose up -d --build
 ```
 
 Then open `http://localhost:8000`. Place MetaShelf behind a reverse proxy (e.g., Caddy, Traefik, or Authelia) if exposing it beyond your local LAN.
+
+Published `ghcr.io/syfq91/metashelf:latest` images are produced from `main`; use
+`docker compose pull && docker compose up -d` to deploy those instead of building.
 
 ## Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `METASHELF_CONFIG_DIR` | `/config` | SQLite database and thumbnails directory |
+| `METASHELF_DATABASE_URL` | unset | Override the default `sqlite+aiosqlite:///<config>/metashelf.db` |
+| `METASHELF_BASE_URL` | `""` | Prefix for generated URLs when behind a reverse proxy |
 | `METASHELF_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `METASHELF_LOG_FORMAT` | `json` | `json` or `text` |
 | `METASHELF_WATCH_ENABLED` | `false` | Enable `watchfiles` filesystem watcher |
-| `METASHELF_TMDB_API_KEY` | `""` | Optional default TMDB v3 API key |
+| `METASHELF_TMDB_API_KEY` | `""` | Default TMDB v3 API key |
+| `METASHELF_FANART_API_KEY` | `""` | Default fanart.tv API key |
+| `METASHELF_GOOGLE_BOOKS_API_KEY` | `""` | Default Google Books API key |
+| `METASHELF_COMICVINE_API_KEY` | `""` | Default Comic Vine API key |
+| `METASHELF_OPENSUBTITLES_API_KEY` | `""` | OpenSubtitles API key |
+| `METASHELF_OPENSUBTITLES_USERNAME` | `""` | OpenSubtitles username |
+| `METASHELF_OPENSUBTITLES_PASSWORD` | `""` | OpenSubtitles password |
+
+Provider keys can also be stored from the Settings UI; UI values take precedence
+where supported.
 
 ## CLI
 
@@ -47,6 +61,11 @@ metashelf rebuild-index --config-dir /config
 ```bash
 uv sync --extra dev
 uv run ruff check .
+uv run ruff format --check .
 uv run mypy src
 uv run pytest
+
+# Build the stylesheet used by the app (also done in the Docker image)
+npm ci
+npm run build:css
 ```
