@@ -150,6 +150,131 @@ FANART_FILENAME_BY_TYPE = {
 }
 
 
+async def _ensure_show_artwork(
+    session: AsyncSession,
+    show_item: Item,
+    provider: TMDBProvider,
+    tmdb_id: str,
+    show_dir: Path,
+    root: Path,
+    http_client: httpx.AsyncClient,
+) -> None:
+    show_art_cands = await provider.artwork("show", tmdb_id)
+    for art_type, filename in (
+        (ArtworkType.POSTER.value, "poster.jpg"),
+        (ArtworkType.FANART.value, "fanart.jpg"),
+    ):
+        cand = next((art for art in show_art_cands if art.type == art_type), None)
+        if cand is None:
+            continue
+        target = show_dir / filename
+        try:
+            dl = await download_artwork(http_client, cand.url, target)
+            await _upsert_artwork_record(
+                session,
+                show_item.id,
+                art_type,
+                dl.path.relative_to(root).as_posix(),
+                cand.url,
+                dl.width,
+                dl.height,
+            )
+        except ArtworkDownloadError as exc:
+            logger.warning("Artwork download failed: %s", exc)
+
+
+async def _sync_season(
+    session: AsyncSession,
+    show_item: Item,
+    season_item: Item,
+    library: Library,
+    provider: TMDBProvider,
+    tmdb_id: str,
+    show_dir: Path,
+    root: Path,
+    http_client: httpx.AsyncClient,
+    lang: str,
+) -> int:
+    s_meta = SeasonMetadata.model_validate_json(season_item.metadata_json or "{}")
+    season_num = s_meta.season_number
+
+    season_arts = await provider.season_artwork(tmdb_id, season_num)
+    if season_arts:
+        target = show_dir / f"season{season_num:02d}-poster.jpg"
+        try:
+            dl = await download_artwork(http_client, season_arts[0].url, target)
+            await _upsert_artwork_record(
+                session,
+                season_item.id,
+                ArtworkType.POSTER.value,
+                dl.path.relative_to(root).as_posix(),
+                season_arts[0].url,
+                dl.width,
+                dl.height,
+            )
+            season_item.state = ItemState.COMPLETE.value
+        except ArtworkDownloadError as exc:
+            logger.warning("Artwork download failed: %s", exc)
+
+    remote_eps = await provider.fetch_season_episodes(
+        tmdb_id,
+        season_num,
+        show_title=show_item.title,
+        lang=lang,
+    )
+    by_ep_num: dict[int, EpisodeMetadata] = {ep.episode: ep for ep in remote_eps}
+    local_eps = (
+        (
+            await session.execute(
+                select(Item)
+                .where(Item.parent_id == season_item.id, Item.kind == ItemKind.EPISODE.value)
+                .order_by(Item.rel_path)
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    updated = 0
+    for ep_item in local_eps:
+        local_meta = EpisodeMetadata.model_validate_json(ep_item.metadata_json or "{}")
+        ep_nums = local_meta.episodes or [local_meta.episode]
+        matched_blocks = [by_ep_num[n] for n in ep_nums if n in by_ep_num]
+        if not matched_blocks:
+            continue
+
+        primary = matched_blocks[0].model_copy()
+        primary.episodes = ep_nums
+        if len(matched_blocks) > 1:
+            primary.title = " / ".join(block.title for block in matched_blocks)
+
+        ep_item.title = primary.title
+        ep_item.metadata_json = primary.model_dump_json()
+        if primary.tmdb_id:
+            ep_item.provider_ids_json = json.dumps({"tmdb": primary.tmdb_id})
+
+        if primary.thumb_url:
+            video_path = resolve_within_root(ep_item.rel_path, root)
+            thumb_target = video_path.parent / f"{video_path.stem}-thumb.jpg"
+            try:
+                dl = await download_artwork(http_client, primary.thumb_url, thumb_target)
+                await _upsert_artwork_record(
+                    session,
+                    ep_item.id,
+                    ArtworkType.THUMB.value,
+                    dl.path.relative_to(root).as_posix(),
+                    primary.thumb_url,
+                    dl.width,
+                    dl.height,
+                )
+            except ArtworkDownloadError as exc:
+                logger.warning("Artwork download failed: %s", exc)
+
+        await save_episode_to_disk(session, ep_item, library, episode_blocks=matched_blocks)
+        updated += 1
+    return updated
+
+
 async def fill_missing_show_artwork_from_fanart(
     session: AsyncSession,
     show_item: Item,
@@ -224,28 +349,7 @@ async def fetch_all_episodes_for_show(
     root = await resolve_path(library.root_path)
     show_dir = resolve_within_root(show_item.rel_path, root)
 
-    # 1. Ensure show-level poster & fanart
-    show_art_cands = await provider.artwork("show", tmdb_id)
-    for art_type, filename in [
-        (ArtworkType.POSTER.value, "poster.jpg"),
-        (ArtworkType.FANART.value, "fanart.jpg"),
-    ]:
-        cand = next((a for a in show_art_cands if a.type == art_type), None)
-        if cand is not None:
-            target = show_dir / filename
-            try:
-                dl = await download_artwork(http_client, cand.url, target)
-                await _upsert_artwork_record(
-                    session,
-                    show_item.id,
-                    art_type,
-                    dl.path.relative_to(root).as_posix(),
-                    cand.url,
-                    dl.width,
-                    dl.height,
-                )
-            except ArtworkDownloadError as exc:
-                logger.warning("Artwork download failed: %s", exc)
+    await _ensure_show_artwork(session, show_item, provider, tmdb_id, show_dir, root, http_client)
 
     # Fill artwork types TMDB doesn't provide (banner, logo, ...) from fanart.tv.
     await fill_missing_show_artwork_from_fanart(
@@ -254,7 +358,6 @@ async def fetch_all_episodes_for_show(
 
     await save_show_to_disk(session, show_item, library)
 
-    # 2. Iterate seasons and fetch episodes + season posters
     seasons = (
         (
             await session.execute(
@@ -269,86 +372,18 @@ async def fetch_all_episodes_for_show(
 
     updated_episodes = 0
     for season_item in seasons:
-        s_meta = SeasonMetadata.model_validate_json(season_item.metadata_json or "{}")
-        s_num = s_meta.season_number
-
-        # Season poster
-        s_arts = await provider.season_artwork(tmdb_id, s_num)
-        if s_arts:
-            s_target = show_dir / f"season{s_num:02d}-poster.jpg"
-            try:
-                dl = await download_artwork(http_client, s_arts[0].url, s_target)
-                await _upsert_artwork_record(
-                    session,
-                    season_item.id,
-                    ArtworkType.POSTER.value,
-                    dl.path.relative_to(root).as_posix(),
-                    s_arts[0].url,
-                    dl.width,
-                    dl.height,
-                )
-                season_item.state = ItemState.COMPLETE.value
-            except ArtworkDownloadError as exc:
-                logger.warning("Artwork download failed: %s", exc)
-
-        # Fetch season episodes from TMDB
-        remote_eps = await provider.fetch_season_episodes(
+        updated_episodes += await _sync_season(
+            session,
+            show_item,
+            season_item,
+            library,
+            provider,
             tmdb_id,
-            s_num,
-            show_title=show_item.title,
-            lang=lang,
+            show_dir,
+            root,
+            http_client,
+            lang,
         )
-        by_ep_num: dict[int, EpisodeMetadata] = {ep.episode: ep for ep in remote_eps}
-
-        local_eps = (
-            (
-                await session.execute(
-                    select(Item)
-                    .where(Item.parent_id == season_item.id, Item.kind == ItemKind.EPISODE.value)
-                    .order_by(Item.rel_path)
-                )
-            )
-            .scalars()
-            .all()
-        )
-
-        for ep_item in local_eps:
-            local_meta = EpisodeMetadata.model_validate_json(ep_item.metadata_json or "{}")
-            ep_nums = local_meta.episodes or [local_meta.episode]
-            matched_blocks = [by_ep_num[n] for n in ep_nums if n in by_ep_num]
-            if not matched_blocks:
-                continue
-
-            primary = matched_blocks[0].model_copy()
-            primary.episodes = ep_nums
-            if len(matched_blocks) > 1:
-                primary.title = " / ".join(b.title for b in matched_blocks)
-
-            ep_item.title = primary.title
-            ep_item.metadata_json = primary.model_dump_json()
-            if primary.tmdb_id:
-                ep_item.provider_ids_json = json.dumps({"tmdb": primary.tmdb_id})
-
-            # Download episode thumb
-            if primary.thumb_url:
-                video_path = resolve_within_root(ep_item.rel_path, root)
-                thumb_target = video_path.parent / f"{video_path.stem}-thumb.jpg"
-                try:
-                    dl = await download_artwork(http_client, primary.thumb_url, thumb_target)
-                    await _upsert_artwork_record(
-                        session,
-                        ep_item.id,
-                        ArtworkType.THUMB.value,
-                        dl.path.relative_to(root).as_posix(),
-                        primary.thumb_url,
-                        dl.width,
-                        dl.height,
-                    )
-                except ArtworkDownloadError as exc:
-                    logger.warning("Artwork download failed: %s", exc)
-
-            await save_episode_to_disk(session, ep_item, library, episode_blocks=matched_blocks)
-            updated_episodes += 1
 
     await session.commit()
     return updated_episodes

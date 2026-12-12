@@ -168,6 +168,110 @@ async def preview_batch_diff(
     return result
 
 
+async def _batch_save(
+    session: AsyncSession,
+    items: list[Item],
+    libs_by_id: dict[int, Library],
+    result: BatchResult,
+    naming_scheme: str | None,
+) -> None:
+    prefs_cache: dict[int, LibraryPreferences] = {}
+    for item in items:
+        lib = libs_by_id.get(item.library_id)
+        if lib is None:
+            result.errors.append(f"Item {item.id}: missing library")
+            continue
+        try:
+            prefs = await _library_prefs(session, lib.id, prefs_cache)
+            target = await save_movie_to_disk(
+                session,
+                item,
+                lib,
+                naming_scheme=naming_scheme or prefs.naming_scheme,
+            )
+            result.applied_count += 1
+            result.previews.append(
+                BatchItemPreview(
+                    item_id=item.id,
+                    title=item.title or item.rel_path,
+                    target_path=str(target),
+                    diff_text="Saved NFO to disk",
+                    has_changes=True,
+                    status="saved",
+                )
+            )
+        except Exception as exc:
+            logger.warning("Batch action failed for item %s: %s", item.id, exc, exc_info=True)
+            result.errors.append(f"{item.title or item.id}: {exc}")
+
+
+async def _batch_auto_match(
+    session: AsyncSession,
+    items: list[Item],
+    libs_by_id: dict[int, Library],
+    result: BatchResult,
+    naming_scheme: str | None,
+    lang: str | None,
+    tmdb_api_key: str,
+    http_client: httpx.AsyncClient | None,
+) -> None:
+    if not tmdb_api_key:
+        result.errors.append("TMDB API key is required for auto-match.")
+        return
+
+    owns_client = http_client is None
+    client = http_client or httpx.AsyncClient(timeout=15.0)
+    prefs_cache: dict[int, LibraryPreferences] = {}
+    try:
+        provider = TMDBProvider(api_key=tmdb_api_key, http_client=client)
+        for item in items:
+            lib = libs_by_id.get(item.library_id)
+            if lib is None:
+                result.errors.append(f"Item {item.id}: missing library")
+                continue
+            try:
+                prefs = await _library_prefs(session, lib.id, prefs_cache)
+                matched = await auto_match_movie_item(
+                    session,
+                    item,
+                    lib,
+                    provider,
+                    client,
+                    lang=lang or prefs.language,
+                    naming_scheme=naming_scheme or prefs.naming_scheme,
+                )
+                if matched:
+                    result.applied_count += 1
+                    status = "matched"
+                else:
+                    result.skipped_count += 1
+                    status = "skipped"
+                result.previews.append(
+                    BatchItemPreview(
+                        item_id=item.id,
+                        title=item.title or item.rel_path,
+                        target_path=item.rel_path,
+                        diff_text="Matched via TMDB" if matched else "No match / skipped",
+                        has_changes=matched,
+                        status=status,
+                    )
+                )
+            except MissingApiKeyError as exc:
+                result.errors.append(str(exc))
+                break
+            except Exception as exc:
+                logger.warning(
+                    "Batch action failed for item %s: %s",
+                    item.id,
+                    exc,
+                    exc_info=True,
+                )
+                result.errors.append(f"{item.title or item.id}: {exc}")
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
 async def execute_batch_action(
     session: AsyncSession,
     item_ids: list[int],
@@ -197,89 +301,19 @@ async def execute_batch_action(
         libs = list((await session.scalars(select(Library).where(Library.id.in_(lib_ids)))).all())
         libs_by_id = {lib.id: lib for lib in libs}
 
-    prefs_cache: dict[int, LibraryPreferences] = {}
     if action == "save":
-        for item in items:
-            lib = libs_by_id.get(item.library_id)
-            if lib is None:
-                result.errors.append(f"Item {item.id}: missing library")
-                continue
-            try:
-                prefs = await _library_prefs(session, lib.id, prefs_cache)
-                target = await save_movie_to_disk(
-                    session,
-                    item,
-                    lib,
-                    naming_scheme=naming_scheme or prefs.naming_scheme,
-                )
-                result.applied_count += 1
-                result.previews.append(
-                    BatchItemPreview(
-                        item_id=item.id,
-                        title=item.title or item.rel_path,
-                        target_path=str(target),
-                        diff_text="Saved NFO to disk",
-                        has_changes=True,
-                        status="saved",
-                    )
-                )
-            except Exception as exc:
-                logger.warning("Batch action failed for item %s: %s", item.id, exc, exc_info=True)
-                result.errors.append(f"{item.title or item.id}: {exc}")
+        await _batch_save(session, items, libs_by_id, result, naming_scheme)
     elif action == "auto_match":
-        if not tmdb_api_key:
-            result.errors.append("TMDB API key is required for auto-match.")
-            return result
-        owns_client = http_client is None
-        client = http_client or httpx.AsyncClient(timeout=15.0)
-        try:
-            provider = TMDBProvider(api_key=tmdb_api_key, http_client=client)
-            for item in items:
-                lib = libs_by_id.get(item.library_id)
-                if lib is None:
-                    result.errors.append(f"Item {item.id}: missing library")
-                    continue
-                try:
-                    prefs = await _library_prefs(session, lib.id, prefs_cache)
-                    matched = await auto_match_movie_item(
-                        session,
-                        item,
-                        lib,
-                        provider,
-                        client,
-                        lang=lang or prefs.language,
-                        naming_scheme=naming_scheme or prefs.naming_scheme,
-                    )
-                    if matched:
-                        result.applied_count += 1
-                        status = "matched"
-                    else:
-                        result.skipped_count += 1
-                        status = "skipped"
-                    result.previews.append(
-                        BatchItemPreview(
-                            item_id=item.id,
-                            title=item.title or item.rel_path,
-                            target_path=item.rel_path,
-                            diff_text="Matched via TMDB" if matched else "No match / skipped",
-                            has_changes=matched,
-                            status=status,
-                        )
-                    )
-                except MissingApiKeyError as exc:
-                    result.errors.append(str(exc))
-                    break
-                except Exception as exc:
-                    logger.warning(
-                        "Batch action failed for item %s: %s",
-                        item.id,
-                        exc,
-                        exc_info=True,
-                    )
-                    result.errors.append(f"{item.title or item.id}: {exc}")
-        finally:
-            if owns_client:
-                await client.aclose()
+        await _batch_auto_match(
+            session,
+            items,
+            libs_by_id,
+            result,
+            naming_scheme,
+            lang,
+            tmdb_api_key,
+            http_client,
+        )
     else:
         result.errors.append(f"Unknown batch action: {action}")
     return result

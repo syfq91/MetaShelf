@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item, Library
+from metashelf.db.models import Item, Library
 from metashelf.domain.models import (
     ArtworkType,
     EpisodeMetadata,
@@ -23,6 +23,7 @@ from metashelf.scanner._common import (
     ScanStats,
     is_ignored_video,
     is_unchanged,
+    link_artwork_path,
     upsert_item,
 )
 from metashelf.scanner.parser import parse_show_folder_name, parse_tv_episode_filename
@@ -77,23 +78,6 @@ def find_episode_thumb(video_path: Path) -> Path | None:
         if p.is_file():
             return p
     return None
-
-
-async def _upsert_artwork(
-    session: AsyncSession,
-    item_id: int,
-    art_type: str,
-    rel_path: str,
-) -> None:
-    existing = (
-        await session.execute(
-            select(Artwork).where(Artwork.item_id == item_id, Artwork.type == art_type)
-        )
-    ).scalar_one_or_none()
-    if existing is None:
-        session.add(Artwork(item_id=item_id, type=art_type, rel_path=rel_path))
-    else:
-        existing.rel_path = rel_path
 
 
 async def _ensure_show(
@@ -247,7 +231,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
 
         show_item = await _ensure_show(session, library, by_rel_path, show_rel, show_dir, parsed_ep)
         for art_type, art_path in find_tvshow_artwork(show_dir).items():
-            await _upsert_artwork(
+            await link_artwork_path(
                 session,
                 show_item.id,
                 art_type,
@@ -260,7 +244,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
         )
         season_poster = find_season_poster(show_dir, season_num)
         if season_poster is not None:
-            await _upsert_artwork(
+            await link_artwork_path(
                 session,
                 season_item.id,
                 ArtworkType.POSTER.value,
@@ -309,7 +293,7 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
 
         thumb = find_episode_thumb(video_path)
         if thumb is not None:
-            await _upsert_artwork(
+            await link_artwork_path(
                 session,
                 ep_item.id,
                 ArtworkType.THUMB.value,

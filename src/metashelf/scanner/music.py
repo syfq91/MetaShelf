@@ -10,7 +10,7 @@ from mutagen import File as MutagenFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item, Library
+from metashelf.db.models import Item, Library
 from metashelf.domain.models import (
     AlbumMetadata,
     ArtistMetadata,
@@ -21,7 +21,7 @@ from metashelf.domain.models import (
     TrackMetadata,
 )
 from metashelf.readers.kodi_nfo_music import read_album_nfo, read_artist_nfo
-from metashelf.scanner._common import ScanStats, upsert_item
+from metashelf.scanner._common import ScanStats, link_artwork_path, upsert_item
 from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
@@ -101,23 +101,6 @@ def read_audio_tags(path: Path) -> TrackMetadata:
         duration_ms=duration_ms,
         year=tag_year,
     )
-
-
-async def _upsert_artwork(
-    session: AsyncSession,
-    item_id: int,
-    art_type: str,
-    rel_path: str,
-) -> None:
-    existing = (
-        await session.execute(
-            select(Artwork).where(Artwork.item_id == item_id, Artwork.type == art_type)
-        )
-    ).scalar_one_or_none()
-    if existing is None:
-        session.add(Artwork(item_id=item_id, type=art_type, rel_path=rel_path))
-    else:
-        existing.rel_path = rel_path
 
 
 def _dirs_for_track(root: Path, audio_path: Path) -> tuple[Path, Path]:
@@ -245,7 +228,9 @@ async def _adopt_artist_artwork(
         for fname in names:
             path = artist_dir / fname
             if path.is_file():
-                await _upsert_artwork(session, item.id, art_type, path.relative_to(root).as_posix())
+                await link_artwork_path(
+                    session, item.id, art_type, path.relative_to(root).as_posix()
+                )
                 break
 
 
@@ -258,7 +243,7 @@ async def _adopt_album_artwork(
     for fname in ("folder.jpg", "cover.jpg", "folder.png", "cover.png"):
         path = album_dir / fname
         if path.is_file():
-            await _upsert_artwork(
+            await link_artwork_path(
                 session,
                 item.id,
                 ArtworkType.COVER.value,

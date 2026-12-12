@@ -22,9 +22,8 @@ from metashelf.domain.models import (
     ItemState,
 )
 from metashelf.readers.comicinfo_xml import read_cbz_embedded_comicinfo, read_comicinfo_file
-from metashelf.scanner._common import ScanStats, is_unchanged, upsert_item
+from metashelf.scanner._common import ScanStats, is_unchanged, link_artwork_path, upsert_item
 from metashelf.scanner.parser import parse_comic_filename
-from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
@@ -184,14 +183,11 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
 
         cover_path = cbz_path.with_suffix(".jpg")
         if cover_path.is_file():
-            await upsert_artwork(
+            await link_artwork_path(
                 session,
-                item_id=item.id,
-                art_type=ArtworkType.COVER.value,
-                rel_path=cover_path.relative_to(root).as_posix(),
-                source_url=None,
-                width=None,
-                height=None,
+                item.id,
+                ArtworkType.COVER.value,
+                cover_path.relative_to(root).as_posix(),
             )
             if sidecar_xml.is_file() and item.state == ItemState.MATCHED.value:
                 item.state = ItemState.COMPLETE.value

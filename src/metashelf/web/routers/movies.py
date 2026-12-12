@@ -26,6 +26,7 @@ from metashelf.providers.opensubtitles import OpenSubtitlesProvider, compute_ope
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.movie import find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.batch import execute_batch_action
 from metashelf.services.fs import resolve_path
 from metashelf.services.grouping import group_items_by_folder
@@ -492,6 +493,39 @@ async def scrape_preview(
     )
 
 
+def _apply_selected_movie_fields(
+    current: MovieMetadata,
+    fetched: MovieMetadata,
+    selected_fields: set[str],
+) -> None:
+    if "title" in selected_fields:
+        current.title = fetched.title
+        current.original_title = fetched.original_title
+        current.sort_title = fetched.sort_title
+    if "year" in selected_fields:
+        current.year = fetched.year
+        current.premiered = fetched.premiered
+    if "plot" in selected_fields:
+        current.plot = fetched.plot
+        current.outline = fetched.outline
+        current.tagline = fetched.tagline
+    if "runtime" in selected_fields:
+        current.runtime = fetched.runtime
+    if "mpaa" in selected_fields or "rating" in selected_fields:
+        current.mpaa = fetched.mpaa
+    if "rating" in selected_fields:
+        current.rating = fetched.rating
+        current.votes = fetched.votes
+    if "genres" in selected_fields:
+        current.genres = fetched.genres
+    if "credits" in selected_fields:
+        current.directors = fetched.directors
+        current.writers = fetched.writers
+        current.actors = fetched.actors
+        current.studios = fetched.studios
+        current.countries = fetched.countries
+
+
 @router.post(
     "/{item_id}/scrape/apply",
     response_class=HTMLResponse,
@@ -523,32 +557,7 @@ async def scrape_apply(
     assert isinstance(fetched, MovieMetadata)
 
     current = MovieMetadata.model_validate_json(item.metadata_json or "{}")
-    if "title" in selected_fields:
-        current.title = fetched.title
-        current.original_title = fetched.original_title
-        current.sort_title = fetched.sort_title
-    if "year" in selected_fields:
-        current.year = fetched.year
-        current.premiered = fetched.premiered
-    if "plot" in selected_fields:
-        current.plot = fetched.plot
-        current.outline = fetched.outline
-        current.tagline = fetched.tagline
-    if "runtime" in selected_fields:
-        current.runtime = fetched.runtime
-    if "mpaa" in selected_fields or "rating" in selected_fields:
-        current.mpaa = fetched.mpaa
-    if "rating" in selected_fields:
-        current.rating = fetched.rating
-        current.votes = fetched.votes
-    if "genres" in selected_fields:
-        current.genres = fetched.genres
-    if "credits" in selected_fields:
-        current.directors = fetched.directors
-        current.writers = fetched.writers
-        current.actors = fetched.actors
-        current.studios = fetched.studios
-        current.countries = fetched.countries
+    _apply_selected_movie_fields(current, fetched, selected_fields)
 
     current.tmdb_id = fetched.tmdb_id
     current.imdb_id = fetched.imdb_id
@@ -577,28 +586,15 @@ async def scrape_apply(
             target = resolve_movie_artwork_target(video_path, art_type, naming_scheme=naming)
             try:
                 dl = await download_artwork(http_client, url, target)
-                rel_art = dl.path.relative_to(root).as_posix()
-                existing_art = (
-                    await session.execute(
-                        select(Artwork).where(Artwork.item_id == item.id, Artwork.type == art_type)
-                    )
-                ).scalar_one_or_none()
-                if existing_art is None:
-                    session.add(
-                        Artwork(
-                            item_id=item.id,
-                            type=art_type,
-                            rel_path=rel_art,
-                            source_url=url,
-                            width=dl.width,
-                            height=dl.height,
-                        )
-                    )
-                else:
-                    existing_art.rel_path = rel_art
-                    existing_art.source_url = url
-                    existing_art.width = dl.width
-                    existing_art.height = dl.height
+                await upsert_artwork(
+                    session,
+                    item_id=item.id,
+                    art_type=art_type,
+                    rel_path=dl.path.relative_to(root).as_posix(),
+                    source_url=url,
+                    width=dl.width,
+                    height=dl.height,
+                )
             except ArtworkDownloadError as exc:
                 logger.warning("Artwork download failed: %s", exc)
 

@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Item
+from metashelf.db.models import Artwork, Item
 from metashelf.domain.models import ItemState
 
 
@@ -60,6 +61,7 @@ async def upsert_item(
     media_mtime: float | None = None,
     media_size: int | None = None,
     parent_id: int | None = None,
+    update_provider_ids: bool = False,
 ) -> tuple[Item, bool]:
     """Insert or update a scanned item, preserving dirty user edits."""
     if existing is None:
@@ -86,6 +88,8 @@ async def upsert_item(
         existing.year = year
         existing.state = state
         existing.metadata_json = metadata_json
+        if update_provider_ids:
+            existing.provider_ids_json = provider_ids_json
     if parent_id is not None:
         existing.parent_id = parent_id
     existing.sidecar_mtime = sidecar_mtime
@@ -94,3 +98,21 @@ async def upsert_item(
     if media_size is not None:
         existing.media_size = media_size
     return existing, False
+
+
+async def link_artwork_path(
+    session: AsyncSession,
+    item_id: int,
+    art_type: str,
+    rel_path: str,
+) -> None:
+    """Point an artwork row at a sidecar found on disk without touching metadata."""
+    existing = (
+        await session.execute(
+            select(Artwork).where(Artwork.item_id == item_id, Artwork.type == art_type)
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        session.add(Artwork(item_id=item_id, type=art_type, rel_path=rel_path))
+    else:
+        existing.rel_path = rel_path
