@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
@@ -11,12 +12,13 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item, Library
+from metashelf.db.models import Item, Library
 from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState
 from metashelf.matching.cover_hash import covers_look_same
 from metashelf.providers.base import Candidate, SearchQuery
 from metashelf.providers.comicvine import ComicVineProvider, VolumeIssueSummary
 from metashelf.readers.comicinfo_xml import read_comicinfo_file
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import (
@@ -107,6 +109,47 @@ async def _cover_verifies(
     return covers_look_same(local_bytes, remote_bytes) is not False
 
 
+def _group_unmatched_by_series(items: Sequence[Item]) -> dict[str, list[Item]]:
+    by_series: dict[str, list[Item]] = {}
+    for item in items:
+        pids: dict[str, str] = json.loads(item.provider_ids_json or "{}")
+        if pids or item.state == ItemState.DIRTY.value:
+            continue
+        meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
+        key = meta.series or Path(item.rel_path).parts[0]
+        by_series.setdefault(key, []).append(item)
+    return by_series
+
+
+def _index_issues(issues: list[VolumeIssueSummary]) -> dict[str, list[VolumeIssueSummary]]:
+    by_number: dict[str, list[VolumeIssueSummary]] = {}
+    for issue in issues:
+        if issue.number:
+            by_number.setdefault(_normalize_issue_key(issue.number), []).append(issue)
+    return by_number
+
+
+async def _verified_issue(
+    cv: ComicVineProvider,
+    http_client: httpx.AsyncClient,
+    candidates: list[VolumeIssueSummary],
+    local_cover: bytes | None,
+    rel_path: str,
+) -> tuple[ComicMetadata, VolumeIssueSummary] | None:
+    for cand in candidates:
+        cand_meta = await cv.fetch("comic", cand.issue_id, "en")
+        assert isinstance(cand_meta, ComicMetadata)
+        if not await _cover_verifies(http_client, cv, cand.issue_id, local_cover):
+            logger.warning(
+                "Cover mismatch for %s; rejecting Comic Vine issue %s",
+                rel_path,
+                cand.issue_id,
+            )
+            continue
+        return cand_meta, cand
+    return None
+
+
 async def auto_match_comic_library(
     session: AsyncSession,
     library: Library,
@@ -133,14 +176,7 @@ async def auto_match_comic_library(
     )
 
     # Group items by series to avoid redundant volume searches
-    by_series: dict[str, list[Item]] = {}
-    for item in items:
-        pids: dict[str, str] = json.loads(item.provider_ids_json or "{}")
-        if pids or item.state == ItemState.DIRTY.value:
-            continue
-        meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
-        key = meta.series or Path(item.rel_path).parts[0]
-        by_series.setdefault(key, []).append(item)
+    by_series = _group_unmatched_by_series(items)
 
     matched_count = 0
     for series_name, series_items in by_series.items():
@@ -151,10 +187,7 @@ async def auto_match_comic_library(
         best_vol = _pick_volume(vols, probe)
         publisher = best_vol.extra.get("publisher", "")
         issues = await cv.list_volume_issues(best_vol.provider_id)
-        by_num: dict[str, list[VolumeIssueSummary]] = {}
-        for iss in issues:
-            if iss.number:
-                by_num.setdefault(_normalize_issue_key(iss.number), []).append(iss)
+        by_num = _index_issues(issues)
 
         for item in series_items:
             local_meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
@@ -167,22 +200,10 @@ async def auto_match_comic_library(
             cbz_path = resolve_within_root(item.rel_path, root)
             local_cover = await asyncio.to_thread(read_cbz_first_page_bytes, cbz_path)
 
-            fetched: ComicMetadata | None = None
-            iss_summary: VolumeIssueSummary | None = None
-            for cand in candidates:
-                cand_meta = await cv.fetch("comic", cand.issue_id, "en")
-                assert isinstance(cand_meta, ComicMetadata)
-                if not await _cover_verifies(http_client, cv, cand.issue_id, local_cover):
-                    logger.warning(
-                        "Cover mismatch for %s; rejecting Comic Vine issue %s",
-                        item.rel_path,
-                        cand.issue_id,
-                    )
-                    continue
-                fetched, iss_summary = cand_meta, cand
-                break
-            if fetched is None or iss_summary is None:
+            match = await _verified_issue(cv, http_client, candidates, local_cover, item.rel_path)
+            if match is None:
                 continue
+            fetched, iss_summary = match
 
             if not fetched.publisher and publisher:
                 fetched.publisher = publisher
@@ -230,31 +251,15 @@ async def auto_match_comic_library(
                     dl = extract_cbz_first_page_cover(cbz_path, cover_target)
 
             if dl is not None:
-                rel_cover = dl.path.relative_to(root).as_posix()
-                existing_art = (
-                    await session.execute(
-                        select(Artwork).where(
-                            Artwork.item_id == item.id,
-                            Artwork.type == ArtworkType.COVER.value,
-                        )
-                    )
-                ).scalar_one_or_none()
-                if existing_art is None:
-                    session.add(
-                        Artwork(
-                            item_id=item.id,
-                            type=ArtworkType.COVER.value,
-                            rel_path=rel_cover,
-                            source_url=source_url,
-                            width=dl.width,
-                            height=dl.height,
-                        )
-                    )
-                else:
-                    existing_art.rel_path = rel_cover
-                    existing_art.source_url = source_url
-                    existing_art.width = dl.width
-                    existing_art.height = dl.height
+                await upsert_artwork(
+                    session,
+                    item_id=item.id,
+                    art_type=ArtworkType.COVER.value,
+                    rel_path=dl.path.relative_to(root).as_posix(),
+                    source_url=source_url,
+                    width=dl.width,
+                    height=dl.height,
+                )
 
             item.state = ItemState.COMPLETE.value if dl is not None else ItemState.MATCHED.value
             matched_count += 1

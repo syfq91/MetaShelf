@@ -5,13 +5,13 @@ from pathlib import Path
 
 import httpx
 from fastapi import Request
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item
+from metashelf.db.models import Item
 from metashelf.domain.models import ArtworkType
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.googlebooks import GoogleBooksProvider
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import resolve_path
 from metashelf.services.settings_store import SETTING_GOOGLE_BOOKS_KEY, get_setting_value
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
@@ -55,28 +55,12 @@ async def save_googlebooks_cover(
 
     resolved_cover = await resolve_path(cover_path)
     resolved_root = await resolve_path(root)
-    rel_art = str(resolved_cover.relative_to(resolved_root))
-    existing = (
-        await session.execute(
-            select(Artwork).where(
-                Artwork.item_id == item.id,
-                Artwork.type == ArtworkType.COVER.value,
-            )
-        )
-    ).scalar_one_or_none()
-    if existing is None:
-        session.add(
-            Artwork(
-                item_id=item.id,
-                type=ArtworkType.COVER.value,
-                rel_path=rel_art,
-                source_url=arts[0].url,
-                width=dl.width,
-                height=dl.height,
-            )
-        )
-    else:
-        existing.rel_path = rel_art
-        existing.source_url = arts[0].url
-        existing.width = dl.width
-        existing.height = dl.height
+    await upsert_artwork(
+        session,
+        item_id=item.id,
+        art_type=ArtworkType.COVER.value,
+        rel_path=str(resolved_cover.relative_to(resolved_root)),
+        source_url=arts[0].url,
+        width=dl.width,
+        height=dl.height,
+    )

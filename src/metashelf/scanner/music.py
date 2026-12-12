@@ -21,7 +21,7 @@ from metashelf.domain.models import (
     TrackMetadata,
 )
 from metashelf.readers.kodi_nfo_music import read_album_nfo, read_artist_nfo
-from metashelf.scanner._common import ScanStats
+from metashelf.scanner._common import ScanStats, upsert_item
 from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
@@ -120,6 +120,153 @@ async def _upsert_artwork(
         existing.rel_path = rel_path
 
 
+def _dirs_for_track(root: Path, audio_path: Path) -> tuple[Path, Path]:
+    parts = audio_path.relative_to(root).parts
+    if len(parts) >= 3:
+        return root / parts[0], root / parts[0] / parts[1]
+    if len(parts) == 2:
+        return root, root / parts[0]
+    return root, root
+
+
+async def _ensure_artist(
+    session: AsyncSession,
+    library: Library,
+    by_rel_path: dict[str, Item],
+    artist_dir: Path,
+    root: Path,
+    track_meta: TrackMetadata,
+) -> Item:
+    artist_rel = artist_dir.relative_to(root).as_posix() if artist_dir != root else "__root__"
+    existing = by_rel_path.get(artist_rel)
+    if existing is not None:
+        return existing
+
+    artist_name = track_meta.artist if artist_dir == root and track_meta.artist else artist_dir.name
+    meta = ArtistMetadata(name=artist_name, sort_name=artist_name)
+    provider_ids: dict[str, str] = {}
+    state = ItemState.UNMATCHED.value
+    artist_nfo = artist_dir / "artist.nfo"
+    if artist_nfo.is_file():
+        try:
+            meta = read_artist_nfo(artist_nfo).metadata
+            if meta.musicbrainz_artist_id:
+                provider_ids["musicbrainz"] = meta.musicbrainz_artist_id
+                state = ItemState.MATCHED.value
+        except Exception:
+            logger.warning(
+                "Failed to parse/read music sidecar or audio tags",
+                exc_info=True,
+            )
+            state = ItemState.ERROR.value
+
+    item, _ = await upsert_item(
+        session,
+        library_id=library.id,
+        kind=ItemKind.ARTIST.value,
+        rel_path=artist_rel,
+        existing=None,
+        title=meta.name or artist_name,
+        year=None,
+        state=state,
+        provider_ids_json=json.dumps(provider_ids),
+        metadata_json=meta.model_dump_json(),
+        sidecar_mtime=artist_nfo.stat().st_mtime if artist_nfo.is_file() else None,
+    )
+    by_rel_path[artist_rel] = item
+    return item
+
+
+async def _ensure_album(
+    session: AsyncSession,
+    library: Library,
+    by_rel_path: dict[str, Item],
+    album_dir: Path,
+    root: Path,
+    artist_item: Item,
+    track_meta: TrackMetadata,
+) -> Item:
+    album_rel = album_dir.relative_to(root).as_posix() if album_dir != root else "__album__"
+    existing = by_rel_path.get(album_rel)
+    if existing is not None:
+        return existing
+
+    folder_title, folder_year = _strip_folder_year(album_dir.name)
+    album_title = track_meta.album or folder_title
+    meta = AlbumMetadata(
+        title=album_title,
+        artist=artist_item.title,
+        year=track_meta.year or folder_year,
+    )
+    provider_ids: dict[str, str] = {}
+    state = ItemState.UNMATCHED.value
+    album_nfo = album_dir / "album.nfo"
+    if album_nfo.is_file():
+        try:
+            meta = read_album_nfo(album_nfo).metadata
+            if meta.musicbrainz_album_id:
+                provider_ids["musicbrainz"] = meta.musicbrainz_album_id
+                state = ItemState.MATCHED.value
+        except Exception:
+            logger.warning(
+                "Failed to parse/read music sidecar or audio tags",
+                exc_info=True,
+            )
+            state = ItemState.ERROR.value
+
+    item, _ = await upsert_item(
+        session,
+        library_id=library.id,
+        kind=ItemKind.ALBUM.value,
+        rel_path=album_rel,
+        existing=None,
+        parent_id=artist_item.id,
+        title=meta.title or album_title,
+        year=meta.year,
+        state=state,
+        provider_ids_json=json.dumps(provider_ids),
+        metadata_json=meta.model_dump_json(),
+        sidecar_mtime=album_nfo.stat().st_mtime if album_nfo.is_file() else None,
+    )
+    by_rel_path[album_rel] = item
+    return item
+
+
+async def _adopt_artist_artwork(
+    session: AsyncSession,
+    item: Item,
+    artist_dir: Path,
+    root: Path,
+) -> None:
+    for art_type, names in (
+        (ArtworkType.COVER.value, ["folder.jpg", "folder.png", "poster.jpg"]),
+        (ArtworkType.FANART.value, ["fanart.jpg", "fanart.png"]),
+    ):
+        for fname in names:
+            path = artist_dir / fname
+            if path.is_file():
+                await _upsert_artwork(session, item.id, art_type, path.relative_to(root).as_posix())
+                break
+
+
+async def _adopt_album_artwork(
+    session: AsyncSession,
+    item: Item,
+    album_dir: Path,
+    root: Path,
+) -> None:
+    for fname in ("folder.jpg", "cover.jpg", "folder.png", "cover.png"):
+        path = album_dir / fname
+        if path.is_file():
+            await _upsert_artwork(
+                session,
+                item.id,
+                ArtworkType.COVER.value,
+                path.relative_to(root).as_posix(),
+            )
+            break
+
+
 async def scan_music_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a music library root incrementally into artist -> album -> track hierarchy."""
     root = await resolve_path(library.root_path)
@@ -137,130 +284,21 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
         lambda p: p.suffix.lower() in AUDIO_EXTENSIONS and not p.name.startswith("."),
     )
 
-    artists_seen: dict[str, Item] = {}
-    albums_seen: dict[str, Item] = {}
     album_tracks_map: dict[int, list[TrackInfo]] = {}
 
     for audio_path in audio_files:
-        rel_parts = audio_path.relative_to(root).parts
-        if len(rel_parts) >= 3:
-            artist_dir = root / rel_parts[0]
-            album_dir = root / rel_parts[0] / rel_parts[1]
-        elif len(rel_parts) == 2:
-            artist_dir = root
-            album_dir = root / rel_parts[0]
-        else:
-            artist_dir = root
-            album_dir = root
-
+        artist_dir, album_dir = _dirs_for_track(root, audio_path)
         track_meta = read_audio_tags(audio_path)
 
-        # 1. Artist Item (adopt artist.nfo if present)
-        artist_rel = artist_dir.relative_to(root).as_posix() if artist_dir != root else "__root__"
-        artist_item = artists_seen.get(artist_rel) or by_rel_path.get(artist_rel)
-        if artist_item is None:
-            artist_name = (
-                track_meta.artist if artist_dir == root and track_meta.artist else artist_dir.name
-            )
-            a_meta = ArtistMetadata(name=artist_name, sort_name=artist_name)
-            a_pids: dict[str, str] = {}
-            a_state = ItemState.UNMATCHED.value
-            artist_nfo = artist_dir / "artist.nfo"
-            if artist_nfo.is_file():
-                try:
-                    a_meta = read_artist_nfo(artist_nfo).metadata
-                    if a_meta.musicbrainz_artist_id:
-                        a_pids["musicbrainz"] = a_meta.musicbrainz_artist_id
-                        a_state = ItemState.MATCHED.value
-                except Exception:
-                    logger.warning(
-                        "Failed to parse/read music sidecar or audio tags",
-                        exc_info=True,
-                    )
-                    a_state = ItemState.ERROR.value
+        artist_item = await _ensure_artist(
+            session, library, by_rel_path, artist_dir, root, track_meta
+        )
+        await _adopt_artist_artwork(session, artist_item, artist_dir, root)
 
-            artist_item = Item(
-                library_id=library.id,
-                kind=ItemKind.ARTIST.value,
-                rel_path=artist_rel,
-                title=a_meta.name or artist_name,
-                state=a_state,
-                provider_ids_json=json.dumps(a_pids),
-                metadata_json=a_meta.model_dump_json(),
-                sidecar_mtime=artist_nfo.stat().st_mtime if artist_nfo.is_file() else None,
-            )
-            session.add(artist_item)
-            await session.flush()
-            by_rel_path[artist_rel] = artist_item
-        artists_seen[artist_rel] = artist_item
-
-        for art_type, names in [
-            (ArtworkType.COVER.value, ["folder.jpg", "folder.png", "poster.jpg"]),
-            (ArtworkType.FANART.value, ["fanart.jpg", "fanart.png"]),
-        ]:
-            for fname in names:
-                p = artist_dir / fname
-                if p.is_file():
-                    await _upsert_artwork(
-                        session, artist_item.id, art_type, p.relative_to(root).as_posix()
-                    )
-                    break
-
-        # 2. Album Item (adopt album.nfo if present)
-        album_rel = album_dir.relative_to(root).as_posix() if album_dir != root else "__album__"
-        album_item = albums_seen.get(album_rel) or by_rel_path.get(album_rel)
-        if album_item is None:
-            folder_title, folder_year = _strip_folder_year(album_dir.name)
-            album_title = track_meta.album or folder_title
-            album_year = track_meta.year or folder_year
-            alb_meta = AlbumMetadata(
-                title=album_title,
-                artist=artist_item.title,
-                year=album_year,
-            )
-            alb_pids: dict[str, str] = {}
-            alb_state = ItemState.UNMATCHED.value
-            album_nfo = album_dir / "album.nfo"
-            if album_nfo.is_file():
-                try:
-                    alb_meta = read_album_nfo(album_nfo).metadata
-                    if alb_meta.musicbrainz_album_id:
-                        alb_pids["musicbrainz"] = alb_meta.musicbrainz_album_id
-                        alb_state = ItemState.MATCHED.value
-                except Exception:
-                    logger.warning(
-                        "Failed to parse/read music sidecar or audio tags",
-                        exc_info=True,
-                    )
-                    alb_state = ItemState.ERROR.value
-
-            album_item = Item(
-                library_id=library.id,
-                kind=ItemKind.ALBUM.value,
-                parent_id=artist_item.id,
-                rel_path=album_rel,
-                title=alb_meta.title or album_title,
-                year=alb_meta.year,
-                state=alb_state,
-                provider_ids_json=json.dumps(alb_pids),
-                metadata_json=alb_meta.model_dump_json(),
-                sidecar_mtime=album_nfo.stat().st_mtime if album_nfo.is_file() else None,
-            )
-            session.add(album_item)
-            await session.flush()
-            by_rel_path[album_rel] = album_item
-        albums_seen[album_rel] = album_item
-
-        for fname in ("folder.jpg", "cover.jpg", "folder.png", "cover.png"):
-            p = album_dir / fname
-            if p.is_file():
-                await _upsert_artwork(
-                    session,
-                    album_item.id,
-                    ArtworkType.COVER.value,
-                    p.relative_to(root).as_posix(),
-                )
-                break
+        album_item = await _ensure_album(
+            session, library, by_rel_path, album_dir, root, artist_item, track_meta
+        )
+        await _adopt_album_artwork(session, album_item, album_dir, root)
 
         album_tracks_map.setdefault(album_item.id, []).append(
             TrackInfo(
@@ -271,7 +309,6 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
             )
         )
 
-        # 3. Track Item (incremental mtime/size check)
         track_rel = audio_path.relative_to(root).as_posix()
         stat = audio_path.stat()
         existing_track = by_rel_path.get(track_rel)
@@ -283,30 +320,26 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
             stats.skipped += 1
             continue
 
-        if existing_track is None:
-            t_item = Item(
-                library_id=library.id,
-                kind=ItemKind.TRACK.value,
-                parent_id=album_item.id,
-                rel_path=track_rel,
-                title=track_meta.title,
-                year=track_meta.year,
-                state=ItemState.COMPLETE.value,
-                provider_ids_json=json.dumps({}),
-                metadata_json=track_meta.model_dump_json(),
-                media_mtime=stat.st_mtime,
-                media_size=stat.st_size,
-            )
-            session.add(t_item)
-            await session.flush()
-            by_rel_path[track_rel] = t_item
+        t_item, added = await upsert_item(
+            session,
+            library_id=library.id,
+            kind=ItemKind.TRACK.value,
+            rel_path=track_rel,
+            existing=existing_track,
+            parent_id=album_item.id,
+            title=track_meta.title,
+            year=track_meta.year,
+            state=ItemState.COMPLETE.value,
+            provider_ids_json="{}",
+            metadata_json=track_meta.model_dump_json(),
+            sidecar_mtime=None,
+            media_mtime=stat.st_mtime,
+            media_size=stat.st_size,
+        )
+        by_rel_path[track_rel] = t_item
+        if added:
             stats.added += 1
         else:
-            existing_track.title = track_meta.title
-            existing_track.year = track_meta.year
-            existing_track.metadata_json = track_meta.model_dump_json()
-            existing_track.media_mtime = stat.st_mtime
-            existing_track.media_size = stat.st_size
             stats.updated += 1
 
     # Sync track lists into AlbumMetadata for disambiguation

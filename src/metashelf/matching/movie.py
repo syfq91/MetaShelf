@@ -6,13 +6,13 @@ import re
 from difflib import SequenceMatcher
 
 import httpx
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item, Library
+from metashelf.db.models import Item, Library
 from metashelf.domain.models import ArtworkType, ItemState, MovieMetadata
 from metashelf.providers.base import Candidate, Provider, SearchQuery
 from metashelf.scanner.parser import parse_movie_filename
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import resolve_path
 from metashelf.services.movie_save import resolve_movie_artwork_target, save_movie_to_disk
 from metashelf.services.paths import resolve_within_root
@@ -127,28 +127,15 @@ async def auto_match_movie_item(
         target = resolve_movie_artwork_target(video_path, art_type, naming_scheme=naming_scheme)
         try:
             dl = await download_artwork(http_client, cand.url, target)
-            rel_art = dl.path.relative_to(root).as_posix()
-            existing_art = (
-                await session.execute(
-                    select(Artwork).where(Artwork.item_id == item.id, Artwork.type == art_type)
-                )
-            ).scalar_one_or_none()
-            if existing_art is None:
-                session.add(
-                    Artwork(
-                        item_id=item.id,
-                        type=art_type,
-                        rel_path=rel_art,
-                        source_url=cand.url,
-                        width=dl.width,
-                        height=dl.height,
-                    )
-                )
-            else:
-                existing_art.rel_path = rel_art
-                existing_art.source_url = cand.url
-                existing_art.width = dl.width
-                existing_art.height = dl.height
+            await upsert_artwork(
+                session,
+                item_id=item.id,
+                art_type=art_type,
+                rel_path=dl.path.relative_to(root).as_posix(),
+                source_url=cand.url,
+                width=dl.width,
+                height=dl.height,
+            )
         except ArtworkDownloadError as exc:
             logger.warning("Artwork download failed: %s", exc)
 

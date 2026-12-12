@@ -3,6 +3,11 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from metashelf.db.models import Item
+from metashelf.domain.models import ItemState
+
 
 @dataclass
 class ScanStats:
@@ -21,3 +26,71 @@ def is_ignored_video(path: Path) -> bool:
     """Return True for sample/trailer files that should not be indexed."""
     stem_lower = path.stem.lower()
     return any(tok == stem_lower or stem_lower.endswith(f"-{tok}") for tok in IGNORED_FILENAMES)
+
+
+def is_unchanged(
+    existing: Item | None,
+    *,
+    media_mtime: float,
+    media_size: int,
+    sidecar_mtime: float | None,
+) -> bool:
+    """Return True when an indexed item matches the file's current mtime/size."""
+    return (
+        existing is not None
+        and existing.media_mtime == media_mtime
+        and existing.media_size == media_size
+        and existing.sidecar_mtime == sidecar_mtime
+    )
+
+
+async def upsert_item(
+    session: AsyncSession,
+    *,
+    library_id: int,
+    kind: str,
+    rel_path: str,
+    existing: Item | None,
+    title: str,
+    year: int | None,
+    state: str,
+    provider_ids_json: str,
+    metadata_json: str,
+    sidecar_mtime: float | None,
+    media_mtime: float | None = None,
+    media_size: int | None = None,
+    parent_id: int | None = None,
+) -> tuple[Item, bool]:
+    """Insert or update a scanned item, preserving dirty user edits."""
+    if existing is None:
+        item = Item(
+            library_id=library_id,
+            kind=kind,
+            parent_id=parent_id,
+            rel_path=rel_path,
+            title=title,
+            year=year,
+            state=state,
+            provider_ids_json=provider_ids_json,
+            metadata_json=metadata_json,
+            sidecar_mtime=sidecar_mtime,
+            media_mtime=media_mtime,
+            media_size=media_size,
+        )
+        session.add(item)
+        await session.flush()
+        return item, True
+
+    if existing.state != ItemState.DIRTY.value:
+        existing.title = title
+        existing.year = year
+        existing.state = state
+        existing.metadata_json = metadata_json
+    if parent_id is not None:
+        existing.parent_id = parent_id
+    existing.sidecar_mtime = sidecar_mtime
+    if media_mtime is not None:
+        existing.media_mtime = media_mtime
+    if media_size is not None:
+        existing.media_size = media_size
+    return existing, False

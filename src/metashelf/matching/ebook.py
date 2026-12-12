@@ -7,12 +7,13 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Artwork, Item, Library
+from metashelf.db.models import Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
 from metashelf.providers.base import SearchQuery
 from metashelf.providers.googlebooks import GoogleBooksProvider
 from metashelf.providers.openlibrary import OpenLibraryProvider
 from metashelf.readers.opf_ebook import read_opf_file
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import resolve_path
 from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
@@ -20,6 +21,57 @@ from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.opf_ebook import write_opf
 
 logger = logging.getLogger(__name__)
+
+
+async def _fetch_ebook_candidate(
+    ol: OpenLibraryProvider,
+    gb: GoogleBooksProvider | None,
+    query: SearchQuery,
+    lang: str,
+) -> tuple[EbookMetadata, dict[str, str], str | None] | None:
+    ol_cands = await ol.search("ebook", query)
+    if ol_cands:
+        best = ol_cands[0]
+        raw = await ol.fetch("ebook", best.provider_id, lang)
+        assert isinstance(raw, EbookMetadata)
+        arts = await ol.artwork("ebook", best.provider_id)
+        return (
+            raw,
+            {"openlibrary": raw.openlibrary_id or best.provider_id},
+            arts[0].url if arts else None,
+        )
+
+    if gb is None:
+        return None
+    gb_cands = await gb.search("ebook", query)
+    if not gb_cands:
+        return None
+    best = gb_cands[0]
+    raw = await gb.fetch("ebook", best.provider_id, lang)
+    assert isinstance(raw, EbookMetadata)
+    arts = await gb.artwork("ebook", best.provider_id)
+    return (
+        raw,
+        {"googlebooks": raw.googlebooks_id or best.provider_id},
+        arts[0].url if arts else None,
+    )
+
+
+def _merge_ebook_metadata(
+    fetched: EbookMetadata,
+    local_meta: EbookMetadata,
+    fallback_title: str,
+) -> None:
+    """Preserve embedded authors/series/isbn when the provider returned empty values."""
+    if not fetched.authors and local_meta.authors:
+        fetched.authors = local_meta.authors
+    if not fetched.series and local_meta.series:
+        fetched.series = local_meta.series
+        fetched.series_index = local_meta.series_index
+    if not fetched.isbn and local_meta.isbn:
+        fetched.isbn = local_meta.isbn
+    if not fetched.title:
+        fetched.title = local_meta.title or fallback_title
 
 
 async def auto_match_ebook_library(
@@ -60,44 +112,12 @@ async def auto_match_ebook_library(
             lang=prefs.language,
         )
 
-        fetched: EbookMetadata | None = None
-        art_url: str | None = None
-
-        ol_cands = await ol.search("ebook", query)
-        if ol_cands:
-            best = ol_cands[0]
-            raw = await ol.fetch("ebook", best.provider_id, prefs.language)
-            assert isinstance(raw, EbookMetadata)
-            fetched = raw
-            pids["openlibrary"] = raw.openlibrary_id or best.provider_id
-            arts = await ol.artwork("ebook", best.provider_id)
-            if arts:
-                art_url = arts[0].url
-        elif gb is not None:
-            gb_cands = await gb.search("ebook", query)
-            if gb_cands:
-                best = gb_cands[0]
-                raw = await gb.fetch("ebook", best.provider_id, prefs.language)
-                assert isinstance(raw, EbookMetadata)
-                fetched = raw
-                pids["googlebooks"] = raw.googlebooks_id or best.provider_id
-                arts = await gb.artwork("ebook", best.provider_id)
-                if arts:
-                    art_url = arts[0].url
-
-        if fetched is None:
+        found = await _fetch_ebook_candidate(ol, gb, query, prefs.language)
+        if found is None:
             continue
-
-        # Merge: preserve embedded authors/series/isbn if provider returned empty
-        if not fetched.authors and local_meta.authors:
-            fetched.authors = local_meta.authors
-        if not fetched.series and local_meta.series:
-            fetched.series = local_meta.series
-            fetched.series_index = local_meta.series_index
-        if not fetched.isbn and local_meta.isbn:
-            fetched.isbn = local_meta.isbn
-        if not fetched.title:
-            fetched.title = local_meta.title or item.title
+        fetched, provider_ids, art_url = found
+        pids.update(provider_ids)
+        _merge_ebook_metadata(fetched, local_meta, item.title)
 
         epub_path = resolve_within_root(item.rel_path, root)
         opf_path = epub_path.with_suffix(".opf")
@@ -127,31 +147,15 @@ async def auto_match_ebook_library(
                 dl = await download_artwork(
                     http_client, art_url, cover_target, allow_redirects=True
                 )
-                rel_cover = dl.path.relative_to(root).as_posix()
-                existing_art = (
-                    await session.execute(
-                        select(Artwork).where(
-                            Artwork.item_id == item.id,
-                            Artwork.type == ArtworkType.COVER.value,
-                        )
-                    )
-                ).scalar_one_or_none()
-                if existing_art is None:
-                    session.add(
-                        Artwork(
-                            item_id=item.id,
-                            type=ArtworkType.COVER.value,
-                            rel_path=rel_cover,
-                            source_url=art_url,
-                            width=dl.width,
-                            height=dl.height,
-                        )
-                    )
-                else:
-                    existing_art.rel_path = rel_cover
-                    existing_art.source_url = art_url
-                    existing_art.width = dl.width
-                    existing_art.height = dl.height
+                await upsert_artwork(
+                    session,
+                    item_id=item.id,
+                    art_type=ArtworkType.COVER.value,
+                    rel_path=dl.path.relative_to(root).as_posix(),
+                    source_url=art_url,
+                    width=dl.width,
+                    height=dl.height,
+                )
                 has_cover = True
             except ArtworkDownloadError as exc:
                 logger.warning("Artwork download failed: %s", exc)

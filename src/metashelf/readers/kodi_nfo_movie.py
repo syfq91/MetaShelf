@@ -5,10 +5,10 @@ from pathlib import Path
 
 from lxml import etree
 
-from metashelf.domain.models import ActorCredit, MovieMetadata
+from metashelf.domain.models import MovieMetadata
 from metashelf.readers._xml import element_text as _text
-from metashelf.readers._xml import float_or_none as _float_or_none
 from metashelf.readers._xml import int_or_none as _int_or_none
+from metashelf.readers._xml import read_actors, read_ratings
 
 KNOWN_MOVIE_TAGS = {
     "title",
@@ -69,19 +69,7 @@ def read_movie_nfo(path: Path) -> ParsedMovieNfo:
     meta.mpaa = _text(root.find("mpaa"))
     meta.trailer = _text(root.find("trailer"))
 
-    # Ratings: prefer <ratings><rating ...> then fallback to <rating>/<votes>
-    ratings_el = root.find("ratings")
-    if ratings_el is not None:
-        chosen = ratings_el.find("rating[@default='true']")
-        if chosen is None:
-            chosen = ratings_el.find("rating")
-        if chosen is not None:
-            meta.rating = _float_or_none(_text(chosen.find("value")))
-            meta.votes = _int_or_none(_text(chosen.find("votes")))
-    if meta.rating is None:
-        meta.rating = _float_or_none(_text(root.find("rating")))
-    if meta.votes is None:
-        meta.votes = _int_or_none(_text(root.find("votes")))
+    meta.rating, meta.votes = read_ratings(root)
 
     # IDs: <uniqueid type="tmdb|imdb"> and fallback <id>
     for uid in root.findall("uniqueid"):
@@ -108,19 +96,7 @@ def read_movie_nfo(path: Path) -> ParsedMovieNfo:
         name_el = set_el.find("name")
         meta.collection = _text(name_el) if name_el is not None else _text(set_el)
 
-    actors: list[ActorCredit] = []
-    for actor_el in root.findall("actor"):
-        name = _text(actor_el.find("name"))
-        if name:
-            actors.append(
-                ActorCredit(
-                    name=name,
-                    role=_text(actor_el.find("role")),
-                    order=_int_or_none(_text(actor_el.find("order"))),
-                    thumb=_text(actor_el.find("thumb")),
-                )
-            )
-    meta.actors = actors
+    meta.actors = read_actors(root)
 
     unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_MOVIE_TAGS]
     return ParsedMovieNfo(metadata=meta, unknown_elements=unknown)

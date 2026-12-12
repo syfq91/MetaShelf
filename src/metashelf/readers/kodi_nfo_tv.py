@@ -5,10 +5,10 @@ from pathlib import Path
 
 from lxml import etree
 
-from metashelf.domain.models import ActorCredit, EpisodeMetadata, ShowMetadata
+from metashelf.domain.models import EpisodeMetadata, ShowMetadata
 from metashelf.readers._xml import element_text as _text
-from metashelf.readers._xml import float_or_none as _float_or_none
 from metashelf.readers._xml import int_or_none as _int_or_none
+from metashelf.readers._xml import read_actors, read_ratings
 
 KNOWN_TVSHOW_TAGS = {
     "title",
@@ -71,36 +71,6 @@ class ParsedEpisodeNfo:
     unknown_elements: list[list[etree._Element]]
 
 
-def _read_ratings(root: etree._Element) -> tuple[float | None, int | None]:
-    ratings_el = root.find("ratings")
-    if ratings_el is not None:
-        chosen = ratings_el.find("rating[@default='true']")
-        if chosen is None:
-            chosen = ratings_el.find("rating")
-        if chosen is not None:
-            return (
-                _float_or_none(_text(chosen.find("value"))),
-                _int_or_none(_text(chosen.find("votes"))),
-            )
-    return _float_or_none(_text(root.find("rating"))), _int_or_none(_text(root.find("votes")))
-
-
-def _read_actors(root: etree._Element) -> list[ActorCredit]:
-    actors: list[ActorCredit] = []
-    for actor_el in root.findall("actor"):
-        name = _text(actor_el.find("name"))
-        if name:
-            actors.append(
-                ActorCredit(
-                    name=name,
-                    role=_text(actor_el.find("role")),
-                    order=_int_or_none(_text(actor_el.find("order"))),
-                    thumb=_text(actor_el.find("thumb")),
-                )
-            )
-    return actors
-
-
 def read_tvshow_nfo(path: Path) -> ParsedTvShowNfo:
     """Parse a Kodi tvshow.nfo file into ShowMetadata + preserved unknown XML elements."""
     parser = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
@@ -113,7 +83,7 @@ def read_tvshow_nfo(path: Path) -> ParsedTvShowNfo:
     meta.title = _text(root.find("title"))
     meta.original_title = _text(root.find("originaltitle"))
     meta.sort_title = _text(root.find("sorttitle"))
-    meta.rating, meta.votes = _read_ratings(root)
+    meta.rating, meta.votes = read_ratings(root)
     meta.year = _int_or_none(_text(root.find("year")))
     meta.premiered = _text(root.find("premiered"))
     meta.status = _text(root.find("status"))
@@ -136,7 +106,7 @@ def read_tvshow_nfo(path: Path) -> ParsedTvShowNfo:
     meta.studios = [_text(el) for el in root.findall("studio") if _text(el)]
     meta.countries = [_text(el) for el in root.findall("country") if _text(el)]
     meta.tags = [_text(el) for el in root.findall("tag") if _text(el)]
-    meta.actors = _read_actors(root)
+    meta.actors = read_actors(root)
 
     unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_TVSHOW_TAGS]
     return ParsedTvShowNfo(metadata=meta, unknown_elements=unknown)
@@ -148,7 +118,7 @@ def _parse_single_episodedetails(
     ep = EpisodeMetadata()
     ep.title = _text(root.find("title"))
     ep.show_title = _text(root.find("showtitle"))
-    ep.rating, ep.votes = _read_ratings(root)
+    ep.rating, ep.votes = read_ratings(root)
     ep.season = _int_or_none(_text(root.find("season"))) or 0
     ep.episode = _int_or_none(_text(root.find("episode"))) or 1
     ep.episodes = [ep.episode]
@@ -168,7 +138,7 @@ def _parse_single_episodedetails(
 
     ep.directors = [_text(el) for el in root.findall("director") if _text(el)]
     ep.writers = [_text(el) for el in root.findall("credits") if _text(el)]
-    ep.actors = _read_actors(root)
+    ep.actors = read_actors(root)
 
     unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_EPISODE_TAGS]
     return ep, unknown
