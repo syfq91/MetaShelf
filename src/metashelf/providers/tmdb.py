@@ -1,7 +1,7 @@
 """TMDB v3 API provider for movies."""
 
 import asyncio
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -81,8 +81,7 @@ class TMDBProvider:
     """The Movie Database (TMDB) v3 async provider."""
 
     id = "tmdb"
-    media_kinds = {"movie", "show"}
-    needs_api_key = True
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"movie", "show"})
 
     def __init__(
         self,
@@ -158,7 +157,6 @@ class TMDBProvider:
             if not isinstance(raw, dict) or "id" not in raw:
                 continue
             poster_path = raw.get("poster_path")
-            backdrop_path = raw.get("backdrop_path")
             candidates.append(
                 Candidate(
                     provider=self.id,
@@ -168,10 +166,6 @@ class TMDBProvider:
                     year=_extract_year(raw.get("release_date")),
                     overview=str(raw.get("overview") or ""),
                     poster_url=f"{TMDB_IMAGE_BASE}/w342{poster_path}" if poster_path else None,
-                    backdrop_url=(
-                        f"{TMDB_IMAGE_BASE}/w780{backdrop_path}" if backdrop_path else None
-                    ),
-                    popularity=float(raw.get("popularity") or 0.0),
                 )
             )
         return candidates
@@ -192,7 +186,6 @@ class TMDBProvider:
             if not isinstance(raw, dict) or "id" not in raw:
                 continue
             poster_path = raw.get("poster_path")
-            backdrop_path = raw.get("backdrop_path")
             candidates.append(
                 Candidate(
                     provider=self.id,
@@ -202,10 +195,6 @@ class TMDBProvider:
                     year=_extract_year(raw.get("first_air_date")),
                     overview=str(raw.get("overview") or ""),
                     poster_url=f"{TMDB_IMAGE_BASE}/w342{poster_path}" if poster_path else None,
-                    backdrop_url=(
-                        f"{TMDB_IMAGE_BASE}/w780{backdrop_path}" if backdrop_path else None
-                    ),
-                    popularity=float(raw.get("popularity") or 0.0),
                 )
             )
         return candidates

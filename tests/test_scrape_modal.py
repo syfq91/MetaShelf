@@ -16,9 +16,6 @@ from metashelf.scanner.movie import scan_movie_library
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
@@ -62,8 +59,6 @@ async def test_scrape_modal_search_and_apply(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))
@@ -79,7 +74,6 @@ async def test_scrape_modal_search_and_apply(tmp_path: Path) -> None:
         # Search
         r_search = client.post(
             "/movies/1/scrape/search",
-            headers=headers,
             data={"title": "Inception", "year": "2010"},
         )
         assert r_search.status_code == 200
@@ -93,7 +87,6 @@ async def test_scrape_modal_search_and_apply(tmp_path: Path) -> None:
         # Apply selective fields (title, plot, poster)
         r_apply = client.post(
             "/movies/1/scrape/apply",
-            headers=headers,
             data={
                 "provider_id": "27205",
                 "fields": ["title", "plot", "poster"],

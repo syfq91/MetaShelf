@@ -129,7 +129,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                     meta.number = parsed.number
                 if meta.summary or meta.publisher or meta.writers:
                     state = ItemState.MATCHED.value
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 state = ItemState.ERROR.value
         else:
@@ -141,7 +141,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                         meta.series = parsed.series
                     if not meta.number:
                         meta.number = parsed.number
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.warning('Failed to parse existing comic sidecar', exc_info=True)
                 pass
 
@@ -149,7 +149,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
         # (sidecar/embedded values win when present).
         try:
             archive_count, archive_pages = await asyncio.to_thread(_archive_pages, cbz_path)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("Failed to list CBZ pages for %s", rel_path, exc_info=True)
             archive_count, archive_pages = 0, []
         if archive_count:

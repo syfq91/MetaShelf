@@ -70,7 +70,7 @@ def read_audio_tags(path: Path) -> TrackMetadata:
 
     try:
         audio = MutagenFile(path, easy=True)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning('Failed to parse/read music sidecar or audio tags', exc_info=True)
         audio = None
 
@@ -175,7 +175,7 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                     if a_meta.musicbrainz_artist_id:
                         a_pids["musicbrainz"] = a_meta.musicbrainz_artist_id
                         a_state = ItemState.MATCHED.value
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logger.warning(
                         'Failed to parse/read music sidecar or audio tags', exc_info=True,
                     )
@@ -229,7 +229,7 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                     if alb_meta.musicbrainz_album_id:
                         alb_pids["musicbrainz"] = alb_meta.musicbrainz_album_id
                         alb_state = ItemState.MATCHED.value
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logger.warning(
                         'Failed to parse/read music sidecar or audio tags', exc_info=True,
                     )

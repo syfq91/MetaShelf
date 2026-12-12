@@ -66,7 +66,6 @@ metashelf/
     matching/            # scoring and candidate ranking
     jobs/                # queue, worker, job types, SSE progress
     web/                 # routers/, templates/, static/
-    auth/                # session login, CSRF
   tests/
     fixtures/            # tiny fake libraries, recorded provider responses
 ```
@@ -147,7 +146,7 @@ Overall layout, built with DaisyUI components, dark and light theme toggle, desk
 4. **Scrape modal:** provider dropdown, query and year inputs prefilled from the filename parse, results list with poster, title, year, and overview, then a field checklist (choose which fields and artwork to apply), then Apply.
 5. **Batch bar** (appears when items are selected): Auto-match, Fetch missing artwork, Fetch subtitles, Fetch lyrics, Save all, with a dry-run checkbox. Starts a job and shows progress.
 6. **Jobs page:** table of jobs with live progress (SSE) and error details.
-7. **Settings:** libraries (add path, type, rescan schedule), providers and API keys, language, naming scheme for sidecars, artwork preferences (which types, max count), subtitle preferences (ordered languages, include forced or hearing-impaired, overwrite rules), lyrics preferences (synced first, plain fallback), account password.
+7. **Settings:** libraries (add path, type, rescan schedule), providers and API keys, language, naming scheme for sidecars, subtitle preferences (ordered languages, include forced or hearing-impaired, overwrite rules), lyrics preferences (synced first, plain fallback).
 
 HTMX conventions: every interactive control returns an HTML fragment; use `hx-target` and `hx-swap` with out-of-band swaps for status badges and toasts; forms validated server-side and re-rendered with DaisyUI error styles. No client-side state store.
 
@@ -174,10 +173,10 @@ Job types: `scan_library`, `scan_item`, `auto_match`, `fetch_metadata`, `downloa
 - Multi-stage Dockerfile: Tailwind and DaisyUI build stage, then a slim Python runtime stage running as a non-root user.
 - Support `PUID` and `PGID` environment variables so written sidecars have the same ownership as the media.
 - Volumes: `/config` (SQLite DB, cache, thumbnails, logs) and one or more media mounts (read-write, because sidecars are written there).
-- Environment: `METASHELF_SECRET_KEY`, `TZ`, optional API keys (can also be set in the UI), `METASHELF_BASE_URL` for reverse proxies.
+- Environment: `TZ`, optional API keys (can also be set in the UI), `METASHELF_BASE_URL` for reverse proxies.
 - `/healthz` endpoint and Docker `HEALTHCHECK`.
 - Compose example with one library mount per media type, and a note on running behind a reverse proxy (Caddy or Traefik) for TLS.
-- Auth: first-run setup creates the admin account; Argon2 password hashing; session cookies (HttpOnly, SameSite=Lax); CSRF token sent with every HTMX request via `hx-headers`; login rate limiting.
+- Auth: none built in (ADR 0009). Deploy on a trusted LAN or behind a proxy that authenticates users.
 
 ## 12. Implementation phases
 
@@ -189,10 +188,10 @@ Each phase ends with passing tests, a working Docker image, and an updated `docs
 2. FastAPI app factory, config loading, `/healthz`.
 3. SQLAlchemy models and the first Alembic migration.
 4. Tailwind + DaisyUI build in Docker, base layout template with sidebar, top bar and theme toggle.
-5. Auth (setup, login, logout, CSRF).
+5. No built-in authentication; deploy on a trusted LAN or behind an authenticating proxy (ADR 0009).
 6. GitHub Actions CI (lint, type-check, tests, docker build).
 
-*Done when:* `docker compose up` shows a login page, then an empty app shell with the MediaElch-style layout.
+*Done when:* `docker compose up` shows an empty app shell with the MediaElch-style layout.
 
 ### Phase 1: Core engine plus Movies (vertical slice)
 
@@ -275,9 +274,9 @@ Each phase ends with passing tests, a working Docker image, and an updated `docs
 
 - **Unit tests:** filename parsers (large table of real-world names), scoring, writers and readers.
 - **Golden-file tests:** every sidecar writer against checked-in expected files; round-trip read, write, read.
-- **Provider tests:** respx-mocked responses recorded from real APIs once and committed (strip keys). A separate manual `pytest -m live` suite hits real APIs and is never run in CI.
+- **Provider tests:** respx-mocked responses recorded from real APIs once and committed (strip keys).
 - **Integration tests:** build a temporary fake library on disk, run scan, match and save through the FastAPI test client, then assert on files.
-- **UI tests:** Playwright smoke tests for login, list, edit, scrape, and save flows.
+- **UI tests:** Playwright smoke tests for list, edit, scrape, and save flows.
 - **Safety tests:** path traversal attempts, read-only media mount, interrupted write (no partial files), concurrent saves of the same item.
 
 ## 14. Working rules for the AI agent

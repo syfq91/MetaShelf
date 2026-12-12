@@ -54,9 +54,6 @@ def _make_epub(
         zf.writestr("OEBPS/package.opf", opf)
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
@@ -102,12 +99,9 @@ async def test_phase4_ebooks_get_opf_and_cover_and_rebuild_index(tmp_path: Path)
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Ebooks", "lib_type": "ebook", "root_path": str(ebook_root)},
         )
         assert r_lib.status_code == 200

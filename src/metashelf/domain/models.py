@@ -214,7 +214,6 @@ class TrackMetadata(BaseModel):
     disc_number: int = 1
     duration_ms: int | None = None
     year: int | None = None
-    musicbrainz_recording_id: str = ""
 
 
 class EbookMetadata(BaseModel):
@@ -345,8 +344,6 @@ class ComicMetadata(BaseModel):
     community_rating: float | None = Field(default=None, ge=0, le=5)
     main_character_or_team: str = ""
     review: str = ""
-    comicvine_volume_id: str = ""
-    comicvine_issue_id: str = ""
 
 
 NormalizedMetadata = (

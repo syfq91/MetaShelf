@@ -11,10 +11,6 @@ from metashelf.main import create_app
 from metashelf.scanner.tv import scan_tv_library
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_tv_tree_navigation_and_save(tmp_path: Path) -> None:
     tv_root = tmp_path / "tv"
     s1_dir = tv_root / "Breaking Bad (2008)" / "Season 01"
@@ -25,8 +21,6 @@ async def test_tv_tree_navigation_and_save(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         async with app.state.session_factory() as session:
             lib = Library(name="TV", type="tv", root_path=str(tv_root))
@@ -55,6 +49,6 @@ async def test_tv_tree_navigation_and_save(tmp_path: Path) -> None:
         assert "S01E01" in r_ep.text
 
         # Save tvshow.nfo
-        r_save = client.post(f"/tv/{show_id}/save", headers=headers)
+        r_save = client.post(f"/tv/{show_id}/save")
         assert r_save.status_code == 200
         assert (tv_root / "Breaking Bad (2008)" / "tvshow.nfo").is_file()

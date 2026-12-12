@@ -16,10 +16,6 @@ from metashelf.services.library_prefs import (
 )
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
     media_root = tmp_path / "movies"
     media_root.mkdir()
@@ -27,8 +23,6 @@ async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))
@@ -59,7 +53,6 @@ async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
         # POST update via route
         r_post = client.post(
             f"/settings/libraries/{lib_id}/prefs",
-            headers=headers,
             data={
                 "naming_scheme": "file",
                 "language": "de-DE",

@@ -419,8 +419,6 @@ async def fetch_track_lyrics_route(
                     rel_path=written.relative_to(root).as_posix(),
                     format=best.format,
                     synced=best.synced,
-                    source="lrclib",
-                    source_id=best.provider_id,
                 )
             )
             await session.commit()

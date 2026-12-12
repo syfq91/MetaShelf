@@ -223,7 +223,7 @@ async def comic_save(
     if xml_path.is_file():
         try:
             unknown = read_comicinfo_file(xml_path).unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 "Failed to read existing ComicInfo.xml", exc_info=True,
             )

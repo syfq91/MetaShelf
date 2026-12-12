@@ -13,10 +13,6 @@ from metashelf.scanner.movie import scan_movie_library
 from metashelf.services.batch import execute_batch_action, preview_batch_diff
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_batch_dry_run_diff_preview_does_not_touch_disk(tmp_path: Path) -> None:
     media_root = tmp_path / "movies"
     m1_dir = media_root / "Inception (2010)"
@@ -80,8 +76,6 @@ async def test_batch_route_dry_run_and_live_save(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))
@@ -103,7 +97,6 @@ async def test_batch_route_dry_run_and_live_save(tmp_path: Path) -> None:
         # Dry-run via route
         r_dry = client.post(
             "/movies/batch",
-            headers=headers,
             data={"item_ids": ids, "action": "save", "dry_run": "true"},
         )
         assert r_dry.status_code == 200
@@ -114,7 +107,6 @@ async def test_batch_route_dry_run_and_live_save(tmp_path: Path) -> None:
         # Live save via route
         r_live = client.post(
             "/movies/batch",
-            headers=headers,
             data={"item_ids": ids, "action": "save", "dry_run": "false"},
         )
         assert r_live.status_code == 200

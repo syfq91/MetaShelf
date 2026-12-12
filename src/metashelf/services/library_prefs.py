@@ -46,7 +46,7 @@ def library_prefs_key(library_id: int) -> str:
 async def _global_setting(session: AsyncSession, key: str, default: str) -> str:
     try:
         return await get_setting_value(session, key, default) or default
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("Stored setting %s is corrupt; using %s", key, default, exc_info=True)
         return default
 
@@ -57,7 +57,7 @@ async def get_library_prefs(session: AsyncSession, library_id: int) -> LibraryPr
     if row is not None:
         try:
             return LibraryPreferences.model_validate_json(row.value_json)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 "Stored library preferences are corrupt; falling back to defaults",
                 exc_info=True,

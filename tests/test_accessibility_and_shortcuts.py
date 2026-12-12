@@ -8,10 +8,6 @@ from metashelf.config import Settings
 from metashelf.main import create_app
 
 
-def _setup_and_login(_client: TestClient) -> None:
-    return None
-
-
 def test_accessibility_shortcuts_empty_states_and_error_toasts(tmp_path: Path) -> None:
     media_root = tmp_path / "media"
     media_root.mkdir()
@@ -19,7 +15,6 @@ def test_accessibility_shortcuts_empty_states_and_error_toasts(tmp_path: Path) -
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        _setup_and_login(client)
 
         r = client.get("/movies")
         assert r.status_code == 200

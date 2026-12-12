@@ -53,7 +53,6 @@ class LRCLIBProvider:
     """LRCLIB async lyrics provider (no API key required)."""
 
     id = "lrclib"
-    needs_api_key = False
 
     def __init__(
         self,

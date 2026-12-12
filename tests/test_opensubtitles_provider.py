@@ -81,7 +81,6 @@ async def test_opensubtitles_hash_first_search_download_and_quota() -> None:
 
         dl = await prov.download(cands[0])
         assert b"Dream within a dream." in dl.content
-        assert dl.remaining_quota == 19
 
 
 @respx.mock

@@ -18,9 +18,6 @@ from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
@@ -69,13 +66,10 @@ async def test_phase1_20_movies_scan_automatch_edit_save(tmp_path: Path) -> None
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # 1. Add library via Settings
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Movies", "lib_type": "movie", "root_path": str(media_root)},
         )
         assert r_lib.status_code == 200
@@ -113,7 +107,6 @@ async def test_phase1_20_movies_scan_automatch_edit_save(tmp_path: Path) -> None
 
         r_edit = client.post(
             f"/movies/{item_id}/edit",
-            headers=headers,
             data={
                 "title": "Inception",
                 "year": "2010",
@@ -123,7 +116,7 @@ async def test_phase1_20_movies_scan_automatch_edit_save(tmp_path: Path) -> None
         )
         assert r_edit.status_code == 200
 
-        r_save = client.post(f"/movies/{item_id}/save", headers=headers)
+        r_save = client.post(f"/movies/{item_id}/save")
         assert r_save.status_code == 200
 
         parsed_nfo = read_movie_nfo(nfo_path)

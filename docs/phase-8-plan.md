@@ -1,5 +1,8 @@
 # Phase 8 Implementation Plan: Hardening and Release
 
+> Historical plan. Built-in login and its rate limiter were removed in
+> [ADR 0009](adr/0009-remove-built-in-auth.md).
+
 ## Scope (from `docs/PLAN.md`)
 1. Security review: path traversal tests, SSRF and image validation tests, rate limits.
 2. Performance test on a 50k-item synthetic library (list queries must be paginated and indexed).

@@ -1,6 +1,6 @@
 """Open Library API provider for ebooks."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -33,8 +33,7 @@ class OpenLibraryProvider:
     """Open Library async provider (no API key required)."""
 
     id = "openlibrary"
-    media_kinds = {"ebook"}
-    needs_api_key = False
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"ebook"})
 
     def __init__(
         self,

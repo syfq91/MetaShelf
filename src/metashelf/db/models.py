@@ -93,9 +93,6 @@ class SidecarFile(Base):
     lang: Mapped[str | None] = mapped_column(String(16), nullable=True)
     format: Mapped[str | None] = mapped_column(String(32), nullable=True)
     synced: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    source: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    source_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     item: Mapped["Item"] = relationship(back_populates="sidecar_files")

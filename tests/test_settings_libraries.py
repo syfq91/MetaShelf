@@ -8,10 +8,6 @@ from metashelf.config import Settings
 from metashelf.main import create_app
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 def test_library_crud_and_dir_picker(tmp_path: Path) -> None:
     media_root = tmp_path / "media"
     movies_dir = media_root / "movies"
@@ -24,13 +20,10 @@ def test_library_crud_and_dir_picker(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # Non-existent directory is rejected
         bad = client.post(
             "/settings/libraries",
-            headers=headers,
             data={
                 "name": "Missing",
                 "lib_type": "movie",
@@ -58,7 +51,6 @@ def test_library_crud_and_dir_picker(tmp_path: Path) -> None:
         # Create library inside media_root
         ok = client.post(
             "/settings/libraries",
-            headers=headers,
             data={
                 "name": "My Movies",
                 "lib_type": "movie",
@@ -70,11 +62,11 @@ def test_library_crud_and_dir_picker(tmp_path: Path) -> None:
         assert str(movies_dir.resolve()) in ok.text
 
         # Toggle library
-        toggle = client.post("/settings/libraries/1/toggle", headers=headers)
+        toggle = client.post("/settings/libraries/1/toggle")
         assert toggle.status_code == 200
         assert "Disabled" in toggle.text
 
         # Delete library
-        deleted = client.delete("/settings/libraries/1", headers=headers)
+        deleted = client.delete("/settings/libraries/1")
         assert deleted.status_code == 200
         assert "No libraries configured yet" in deleted.text

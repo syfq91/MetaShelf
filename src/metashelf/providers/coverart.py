@@ -1,5 +1,7 @@
 """Cover Art Archive API provider."""
 
+from typing import ClassVar
+
 import httpx
 
 from metashelf.domain.models import AlbumMetadata, ArtworkType, NormalizedMetadata
@@ -13,8 +15,7 @@ class CoverArtArchiveProvider:
     """Cover Art Archive async artwork provider (no API key)."""
 
     id = "coverart"
-    media_kinds = {"album"}
-    needs_api_key = False
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"album"})
 
     def __init__(
         self,

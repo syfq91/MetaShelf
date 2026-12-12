@@ -20,10 +20,6 @@ from metashelf.writers.artwork import (
 )
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 def _make_png_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (4, 4), color=(10, 20, 30)).save(buf, format="PNG")
@@ -55,19 +51,15 @@ def test_http_routes_reject_invalid_library_paths(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         r_missing = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Missing", "lib_type": "movie", "root_path": str(missing_dir)},
         )
         assert r_missing.status_code == 400
 
         r_file = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "File", "lib_type": "movie", "root_path": str(not_a_dir)},
         )
         assert r_file.status_code == 400

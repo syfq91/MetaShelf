@@ -52,7 +52,6 @@ class OpenSubtitlesProvider:
     """OpenSubtitles REST API v1 async subtitle provider."""
 
     id = "opensubtitles"
-    needs_api_key = True
 
     def __init__(
         self,
@@ -235,8 +234,4 @@ class OpenSubtitlesProvider:
 
         file_resp = await self._http.get(link, timeout=30.0)
         file_resp.raise_for_status()
-        return SubtitleDownload(
-            content=file_resp.content,
-            file_name=str(data.get("file_name") or candidate.release_name),
-            remaining_quota=int(remaining) if remaining is not None else None,
-        )
+        return SubtitleDownload(content=file_resp.content)

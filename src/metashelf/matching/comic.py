@@ -97,7 +97,7 @@ async def _cover_verifies(
         return True
     try:
         remote_bytes = await download_bytes_capped(http_client, arts[0].url, allow_redirects=True)
-    except Exception:  # noqa: BLE001 - verification unavailable; proceed without verification
+    except Exception:
         logger.warning("Could not download Comic Vine cover for verification", exc_info=True)
         return True
     return covers_look_same(local_bytes, remote_bytes) is not False
@@ -185,7 +185,7 @@ async def auto_match_comic_library(
             if xml_path.is_file():
                 try:
                     unknown = read_comicinfo_file(xml_path).unknown_elements
-                except Exception:  # noqa: BLE001
+                except Exception:
                     logger.warning(
                         "Failed to read existing ComicInfo.xml", exc_info=True,
                     )

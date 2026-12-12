@@ -20,7 +20,7 @@ jobs:
       - name: Type-check with mypy
         run: uv run mypy src
       - name: Run tests (offline)
-        run: uv run pytest -m "not live"
+        run: uv run pytest
 
   docker-build:
     runs-on: ubuntu-latest

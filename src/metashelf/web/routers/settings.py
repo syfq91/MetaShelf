@@ -37,9 +37,6 @@ from metashelf.web.templating import get_nav_context, render_template
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-# Backwards-compatible alias (the store is the canonical home for these).
-SETTING_GOODBOOKS_KEY = SETTING_GOOGLE_BOOKS_KEY
-
 
 async def _libraries_context(session: AsyncSession) -> dict[str, object]:
     libraries = (
@@ -255,7 +252,6 @@ async def save_library_prefs_form(
     response_class=HTMLResponse,
 )
 async def save_preferences(
-    request: Request,
     session: DbSession,
     tmdb_api_key: Annotated[str, Form()] = "",
     google_books_api_key: Annotated[str, Form()] = "",
@@ -296,7 +292,6 @@ async def export_settings(
     response_class=HTMLResponse,
 )
 async def import_settings(
-    request: Request,
     session: DbSession,
     file: Annotated[UploadFile | None, File()] = None,
     payload: Annotated[str, Form()] = "",

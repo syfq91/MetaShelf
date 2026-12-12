@@ -20,9 +20,6 @@ from metashelf.readers.comicinfo_xml import read_comicinfo_file
 CV_FIX = Path(__file__).parent / "fixtures" / "comicvine"
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
@@ -99,12 +96,9 @@ async def test_phase5_cbz_series_matched_to_comicvine_leaves_archives_untouched(
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Comics", "lib_type": "comic", "root_path": str(comic_root)},
         )
         assert r_lib.status_code == 200

@@ -10,10 +10,6 @@ from metashelf.main import create_app
 from metashelf.scanner.movie import scan_movie_library
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
     media_root = tmp_path / "movies"
     m_dir = media_root / "Inception (2010)"
@@ -24,8 +20,6 @@ async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # Seed library and scan
         async with app.state.session_factory() as session:
@@ -42,7 +36,6 @@ async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
         # Edit -> dirty
         r_edit = client.post(
             "/movies/1/edit",
-            headers=headers,
             data={"title": "Inception Edited", "year": "2010", "plot": "Dream heist."},
         )
         assert r_edit.status_code == 200
@@ -50,7 +43,7 @@ async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
         assert "Inception Edited" in r_edit.text
 
         # Save -> writes NFO
-        r_save = client.post("/movies/1/save", headers=headers)
+        r_save = client.post("/movies/1/save")
         assert r_save.status_code == 200
         nfo_file = m_dir / "Inception (2010).nfo"
         assert nfo_file.is_file()
@@ -59,10 +52,9 @@ async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
         # Edit again -> dirty, then Revert -> restores saved NFO
         client.post(
             "/movies/1/edit",
-            headers=headers,
             data={"title": "Discard Me", "year": "2010"},
         )
-        r_rev = client.post("/movies/1/revert", headers=headers)
+        r_rev = client.post("/movies/1/revert")
         assert r_rev.status_code == 200
         assert "Inception Edited" in r_rev.text
         assert "Discard Me" not in r_rev.text

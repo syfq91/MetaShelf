@@ -1,7 +1,6 @@
 """Background job handlers."""
 
 import asyncio
-import hashlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -228,9 +227,6 @@ async def handle_fetch_subtitles(
                         lang=lang,
                         format="srt",
                         synced=cands[0].synced,
-                        source="opensubtitles",
-                        source_id=cands[0].file_id,
-                        sha256=hashlib.sha256(written.read_bytes()).hexdigest(),
                     )
                 )
             except SubtitleExistsError:
@@ -305,9 +301,6 @@ async def handle_fetch_lyrics(
                         rel_path=written.relative_to(root).as_posix(),
                         format=best.format,
                         synced=best.synced,
-                        source="lrclib",
-                        source_id=best.provider_id,
-                        sha256=hashlib.sha256(written.read_bytes()).hexdigest(),
                     )
                 )
             except LyricsExistsError:

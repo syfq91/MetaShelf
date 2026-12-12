@@ -71,7 +71,7 @@ async def save_show_to_disk(
     if nfo_path.is_file():
         try:
             unknown = read_tvshow_nfo(nfo_path).unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
             )
@@ -116,7 +116,7 @@ async def save_episode_to_disk(
     if nfo_path.is_file():
         try:
             unknown = read_episode_nfo(nfo_path).unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
             )

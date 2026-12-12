@@ -20,9 +20,6 @@ MB_FIX = Path(__file__).parent / "fixtures" / "musicbrainz"
 CAA_FIX = Path(__file__).parent / "fixtures" / "coverart"
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _write_mp3(path: Path, title: str, artist: str, album: str, track: str, year: str) -> None:
     frame = b"\xff\xfb\x90\x00" + b"\x00" * 413
@@ -211,13 +208,10 @@ async def test_phase3_artist_with_two_albums_gets_nfos_and_covers(tmp_path: Path
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # 1. Create Music library & scan
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Music", "lib_type": "music", "root_path": str(music_root)},
         )
         assert r_lib.status_code == 200

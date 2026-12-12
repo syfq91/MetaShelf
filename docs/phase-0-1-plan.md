@@ -1,5 +1,8 @@
 # Phase 0 & Phase 1 Implementation Plan
 
+> Historical plan. The auth subsystem described below was removed in
+> [ADR 0009](adr/0009-remove-built-in-auth.md).
+
 ## Phase 0: Skeleton
 
 ### Tasks

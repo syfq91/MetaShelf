@@ -77,7 +77,7 @@ def _compute_movie_nfo_diff(
         try:
             parsed = read_movie_nfo(target_nfo)
             unknown_elements = parsed.unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning('Failed to read existing movie NFO in batch preview', exc_info=True)
             unknown_elements = None
 
@@ -142,7 +142,7 @@ async def preview_batch_diff(
                     naming_scheme=naming_scheme or prefs.naming_scheme,
                 )
                 result.previews.append(preview)
-            except Exception as exc:  # noqa: BLE001 - per-item preview failure, surfaced in result
+            except Exception as exc:
                 logger.warning("Batch preview failed for item %s: %s", item.id, exc, exc_info=True)
                 result.errors.append(f"{item.title or item.id}: {exc}")
         elif action == "auto_match":
@@ -222,7 +222,7 @@ async def execute_batch_action(
                         status="saved",
                     )
                 )
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.warning("Batch action failed for item %s: %s", item.id, exc, exc_info=True)
                 result.errors.append(f"{item.title or item.id}: {exc}")
     elif action == "auto_match":
@@ -268,7 +268,7 @@ async def execute_batch_action(
                 except MissingApiKeyError as exc:
                     result.errors.append(str(exc))
                     break
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     logger.warning(
                         "Batch action failed for item %s: %s", item.id, exc, exc_info=True,
                     )

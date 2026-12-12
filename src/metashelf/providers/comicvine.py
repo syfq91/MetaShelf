@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -66,8 +66,7 @@ class ComicVineProvider:
     """Comic Vine async provider (API key required, strict rate limit)."""
 
     id = "comicvine"
-    media_kinds = {"comic"}
-    needs_api_key = True
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"comic"})
 
     def __init__(
         self,
@@ -193,7 +192,7 @@ class ComicVineProvider:
         self,
         kind: str,
         provider_id: str,
-        lang: str = "en",
+        _lang: str = "en",
     ) -> NormalizedMetadata:
         """Fetch full issue metadata by Comic Vine issue ID."""
         if kind != "comic":
@@ -264,8 +263,6 @@ class ComicVineProvider:
             locations=_credit_names(raw, "location_credits"),
             story_arc=", ".join(_credit_names(raw, "story_arc_credits")),
             web=str(raw.get("site_detail_url") or ""),
-            comicvine_volume_id=str(vol.get("id") or ""),
-            comicvine_issue_id=str(raw.get("id") or provider_id),
         )
 
     async def artwork(self, kind: str, provider_id: str) -> list[ArtworkCandidate]:

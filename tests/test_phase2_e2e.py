@@ -19,9 +19,6 @@ from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
 
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
@@ -109,13 +106,10 @@ async def test_phase2_show_match_generates_all_episode_nfos_and_thumbs(tmp_path:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # 1. Create TV library and scan
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "TV", "lib_type": "tv", "root_path": str(tv_root)},
         )
         assert r_lib.status_code == 200
@@ -134,7 +128,6 @@ async def test_phase2_show_match_generates_all_episode_nfos_and_thumbs(tmp_path:
         # 2. Match once at show level via scrape/apply
         r_apply = client.post(
             f"/tv/{show_id}/scrape/apply",
-            headers=headers,
             data={"provider_id": "1396"},
         )
         assert r_apply.status_code == 200

@@ -11,10 +11,6 @@ from metashelf.jobs.queue import enqueue_job
 from metashelf.main import create_app
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_scan_job_execution_and_cancellation(tmp_path: Path) -> None:
     media_root = tmp_path / "movies"
     m_dir = media_root / "Inception (2010)"
@@ -25,8 +21,6 @@ async def test_scan_job_execution_and_cancellation(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))
@@ -55,7 +49,7 @@ async def test_scan_job_execution_and_cancellation(tmp_path: Path) -> None:
             j2 = await enqueue_job(session, "scan_library", {"library_id": lib_id})
             j2_id = j2.id
 
-        r_cancel = client.post(f"/jobs/{j2_id}/cancel", headers=headers)
+        r_cancel = client.post(f"/jobs/{j2_id}/cancel")
         assert r_cancel.status_code == 200
         assert "cancelled" in r_cancel.text
 

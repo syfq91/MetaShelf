@@ -53,7 +53,7 @@ async def save_movie_to_disk(
     if existing_nfo is not None and existing_nfo.is_file():
         try:
             unknown_elements = read_movie_nfo(existing_nfo).unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 'Failed to read existing movie NFO; unknown elements not preserved', exc_info=True,
             )

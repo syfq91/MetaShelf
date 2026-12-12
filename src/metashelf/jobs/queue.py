@@ -193,7 +193,7 @@ class JobWorker:
                     job.status = JobStatus.CANCELLED.value
                 else:
                     job.status = JobStatus.COMPLETED.value
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.exception("Job %s (%s) failed", job.id, job.type)
                 job.status = JobStatus.FAILED.value
                 job.error = str(exc)

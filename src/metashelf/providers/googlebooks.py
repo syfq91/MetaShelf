@@ -1,6 +1,6 @@
 """Google Books API v1 provider for ebooks."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -47,8 +47,7 @@ class GoogleBooksProvider:
     """Google Books v1 async provider (optional API key)."""
 
     id = "googlebooks"
-    media_kinds = {"ebook", "comic"}
-    needs_api_key = False
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"ebook", "comic"})
 
     def __init__(
         self,

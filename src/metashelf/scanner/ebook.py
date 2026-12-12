@@ -62,7 +62,7 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
                     provider_ids["googlebooks"] = meta.googlebooks_id
                 if provider_ids or meta.isbn or meta.description:
                     state = ItemState.MATCHED.value
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.warning('Failed to parse existing ebook sidecar', exc_info=True)
                 state = ItemState.ERROR.value
         else:
@@ -72,7 +72,7 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
                     meta = embedded.metadata
                     if not meta.title:
                         meta.title = epub_path.stem
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.warning('Failed to parse existing ebook sidecar', exc_info=True)
                 pass
 

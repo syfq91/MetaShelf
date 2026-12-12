@@ -48,5 +48,5 @@ metashelf rebuild-index --config-dir /config
 uv sync --extra dev
 uv run ruff check .
 uv run mypy src
-uv run pytest -m "not live"
+uv run pytest
 ```

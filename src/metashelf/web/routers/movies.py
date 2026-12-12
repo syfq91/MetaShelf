@@ -717,8 +717,6 @@ async def movie_subtitles_download(
                 lang=lang,
                 format="srt",
                 synced=False,
-                source="opensubtitles",
-                source_id=file_id,
             )
         )
         await session.commit()

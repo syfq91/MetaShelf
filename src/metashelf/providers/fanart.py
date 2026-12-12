@@ -1,6 +1,6 @@
 """fanart.tv API v3 provider for extra TV artwork."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -22,8 +22,7 @@ class FanartTVProvider:
     """fanart.tv v3 async artwork provider."""
 
     id = "fanart"
-    media_kinds = {"show"}
-    needs_api_key = True
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"show"})
 
     def __init__(
         self,

@@ -1,6 +1,6 @@
 """MusicBrainz WS/2 API provider (strict 1 req/sec rate limit + User-Agent)."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -34,8 +34,7 @@ class MusicBrainzProvider:
     """MusicBrainz WS/2 async provider (no API key, strict 1 req/sec)."""
 
     id = "musicbrainz"
-    media_kinds = {"artist", "album"}
-    needs_api_key = False
+    media_kinds: ClassVar[frozenset[str]] = frozenset({"artist", "album"})
 
     def __init__(
         self,
@@ -103,7 +102,6 @@ class MusicBrainzProvider:
                     title=str(raw.get("name") or ""),
                     year=_extract_year(life.get("begin")),
                     overview=str(raw.get("disambiguation") or ""),
-                    popularity=float(raw.get("score") or 0.0),
                 )
             )
         return candidates
@@ -149,7 +147,7 @@ class MusicBrainzProvider:
         self,
         kind: str,
         provider_id: str,
-        lang: str = "en",
+        _lang: str = "en",
     ) -> NormalizedMetadata:
         if kind == "artist":
             return await self._fetch_artist(provider_id)

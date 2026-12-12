@@ -164,7 +164,7 @@ class LibraryScheduler:
         while not self._stop_event.is_set():
             try:
                 await self.tick()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Scheduler tick failed")
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop_event.wait(), timeout=self._poll_interval)
@@ -232,7 +232,7 @@ class LibraryWatcher:
                                 await enqueue_scan_library_job(session, lib_id)
             except asyncio.CancelledError:
                 raise
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Filesystem watcher failed; restarting")
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._stop_event.wait(), timeout=5.0)

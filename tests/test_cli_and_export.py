@@ -14,10 +14,6 @@ from metashelf.scanner.movie import scan_movie_library
 from metashelf.services.movie_save import save_movie_to_disk
 
 
-def _setup_and_login(_client: TestClient) -> str:
-    return ""
-
-
 async def test_settings_export_and_import_rejects_missing_dir(tmp_path: Path) -> None:
     media_root = tmp_path / "media"
     movies_dir = media_root / "movies"
@@ -27,19 +23,15 @@ async def test_settings_export_and_import_rejects_missing_dir(tmp_path: Path) ->
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-        csrf = _setup_and_login(client)
-        headers = {"X-CSRF-Token": csrf}
 
         # Add library and preference
         r_lib = client.post(
             "/settings/libraries",
-            headers=headers,
             data={"name": "Movies", "lib_type": "movie", "root_path": str(movies_dir)},
         )
         assert r_lib.status_code == 200
         client.post(
             "/settings/preferences",
-            headers=headers,
             data={"language": "fr-FR", "movie_naming": "folder"},
         )
 
@@ -66,7 +58,6 @@ async def test_settings_export_and_import_rejects_missing_dir(tmp_path: Path) ->
         }
         r_bad = client.post(
             "/settings/import",
-            headers=headers,
             data={"payload": json.dumps(bad_bundle)},
         )
         assert r_bad.status_code == 400
@@ -75,7 +66,6 @@ async def test_settings_export_and_import_rejects_missing_dir(tmp_path: Path) ->
         bundle["settings"]["metadata_language"] = "es-ES"
         r_ok = client.post(
             "/settings/import",
-            headers=headers,
             data={"payload": json.dumps(bundle)},
         )
         assert r_ok.status_code == 200

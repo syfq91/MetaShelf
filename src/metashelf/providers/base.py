@@ -1,6 +1,6 @@
 """Provider protocol and shared request/response models."""
 
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -39,8 +39,6 @@ class Candidate(BaseModel):
     year: int | None = None
     overview: str = ""
     poster_url: str | None = None
-    backdrop_url: str | None = None
-    popularity: float = 0.0
     extra: dict[str, str] = Field(default_factory=dict)
 
 
@@ -60,8 +58,7 @@ class Provider(Protocol):
     """Async metadata provider protocol."""
 
     id: str
-    media_kinds: set[str]
-    needs_api_key: bool
+    media_kinds: ClassVar[frozenset[str]]
 
     async def search(self, kind: str, query: SearchQuery) -> list[Candidate]: ...
 
@@ -99,18 +96,15 @@ class SubtitleCandidate(BaseModel):
 
 
 class SubtitleDownload(BaseModel):
-    """Downloaded subtitle file bytes and remaining quota."""
+    """Downloaded subtitle file bytes."""
 
     content: bytes
-    file_name: str = ""
-    remaining_quota: int | None = None
 
 
 class SubtitleProvider(Protocol):
     """Async subtitle provider protocol."""
 
     id: str
-    needs_api_key: bool
 
     async def search(self, query: SubtitleQuery) -> list[SubtitleCandidate]: ...
 
@@ -142,6 +136,5 @@ class LyricsProvider(Protocol):
     """Async lyrics provider protocol."""
 
     id: str
-    needs_api_key: bool
 
     async def search(self, query: LyricsQuery) -> list[LyricsCandidate]: ...

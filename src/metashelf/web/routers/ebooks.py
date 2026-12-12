@@ -201,7 +201,7 @@ async def ebook_save(
     if opf_path.is_file():
         try:
             unknown = read_opf_file(opf_path).unknown_elements
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning(
                 'Failed to read existing OPF; unknown elements not preserved', exc_info=True,
             )
