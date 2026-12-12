@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -464,8 +464,7 @@ async def scrape_preview(
 
     try:
         provider = await _get_tmdb_provider(request, session)
-        fetched = await provider.fetch("movie", provider_id, lang)
-        assert isinstance(fetched, MovieMetadata)
+        fetched = cast(MovieMetadata, await provider.fetch("movie", provider_id, lang))
         artworks = await provider.artwork("movie", provider_id)
         await session.commit()
     except (MissingApiKeyError, ProviderError) as exc:
@@ -553,8 +552,7 @@ async def scrape_apply(
     naming = prefs.naming_scheme
 
     provider = await _get_tmdb_provider(request, session)
-    fetched = await provider.fetch("movie", provider_id, lang)
-    assert isinstance(fetched, MovieMetadata)
+    fetched = cast(MovieMetadata, await provider.fetch("movie", provider_id, lang))
 
     current = MovieMetadata.model_validate_json(item.metadata_json or "{}")
     _apply_selected_movie_fields(current, fetched, selected_fields)

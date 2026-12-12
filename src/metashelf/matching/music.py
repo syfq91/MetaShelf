@@ -5,6 +5,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import cast
 
 import httpx
 from sqlalchemy import select
@@ -131,8 +132,7 @@ async def _match_artist(
     if not a_cands:
         return False
     best_a = a_cands[0]
-    a_meta = await mb.fetch("artist", best_a.provider_id, "en")
-    assert isinstance(a_meta, ArtistMetadata)
+    a_meta = cast(ArtistMetadata, await mb.fetch("artist", best_a.provider_id, "en"))
     artist_item.title = a_meta.name or artist_item.title
     artist_item.provider_ids_json = json.dumps({"musicbrainz": best_a.provider_id})
     artist_item.metadata_json = a_meta.model_dump_json()
@@ -170,8 +170,7 @@ async def _match_album(
     if chosen is None:
         return False
 
-    fetched = await mb.fetch("album", chosen.provider_id, "en")
-    assert isinstance(fetched, AlbumMetadata)
+    fetched = cast(AlbumMetadata, await mb.fetch("album", chosen.provider_id, "en"))
     alb_item.title = fetched.title or alb_item.title
     alb_item.year = fetched.year
     alb_item.provider_ids_json = json.dumps({"musicbrainz": chosen.provider_id})

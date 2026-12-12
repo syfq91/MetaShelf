@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from difflib import SequenceMatcher
+from typing import cast
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,8 +105,7 @@ async def auto_match_movie_item(
     if chosen is None:
         return False
 
-    meta = await provider.fetch("movie", chosen.provider_id, lang)
-    assert isinstance(meta, MovieMetadata)
+    meta = cast(MovieMetadata, await provider.fetch("movie", chosen.provider_id, lang))
     artworks = await provider.artwork("movie", chosen.provider_id)
 
     provider_ids = {"tmdb": chosen.provider_id}

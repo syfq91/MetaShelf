@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -485,8 +485,7 @@ async def tv_scrape_apply(
     prefs = await get_library_prefs(session, show.library_id)
     lang = prefs.language
     provider = await _get_tmdb_provider(request, session)
-    fetched = await provider.fetch("show", provider_id, lang)
-    assert isinstance(fetched, ShowMetadata)
+    fetched = cast(ShowMetadata, await provider.fetch("show", provider_id, lang))
 
     pids: dict[str, str] = {"tmdb": fetched.tmdb_id or provider_id}
     if fetched.tvdb_id:

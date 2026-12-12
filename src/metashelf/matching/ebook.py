@@ -2,6 +2,7 @@
 
 import json
 import logging
+from typing import cast
 
 import httpx
 from sqlalchemy import select
@@ -32,8 +33,7 @@ async def _fetch_ebook_candidate(
     ol_cands = await ol.search("ebook", query)
     if ol_cands:
         best = ol_cands[0]
-        raw = await ol.fetch("ebook", best.provider_id, lang)
-        assert isinstance(raw, EbookMetadata)
+        raw = cast(EbookMetadata, await ol.fetch("ebook", best.provider_id, lang))
         arts = await ol.artwork("ebook", best.provider_id)
         return (
             raw,
@@ -47,8 +47,7 @@ async def _fetch_ebook_candidate(
     if not gb_cands:
         return None
     best = gb_cands[0]
-    raw = await gb.fetch("ebook", best.provider_id, lang)
-    assert isinstance(raw, EbookMetadata)
+    raw = cast(EbookMetadata, await gb.fetch("ebook", best.provider_id, lang))
     arts = await gb.artwork("ebook", best.provider_id)
     return (
         raw,

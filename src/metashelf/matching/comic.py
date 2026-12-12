@@ -7,6 +7,7 @@ import re
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 import httpx
 from sqlalchemy import select
@@ -137,8 +138,7 @@ async def _verified_issue(
     rel_path: str,
 ) -> tuple[ComicMetadata, VolumeIssueSummary] | None:
     for cand in candidates:
-        cand_meta = await cv.fetch("comic", cand.issue_id, "en")
-        assert isinstance(cand_meta, ComicMetadata)
+        cand_meta = cast(ComicMetadata, await cv.fetch("comic", cand.issue_id, "en"))
         if not await _cover_verifies(http_client, cv, cand.issue_id, local_cover):
             logger.warning(
                 "Cover mismatch for %s; rejecting Comic Vine issue %s",

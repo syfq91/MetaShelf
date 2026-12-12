@@ -2,7 +2,7 @@
 
 import json
 import logging
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -323,8 +323,9 @@ async def ebook_scrape_apply(
 
     local_meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
     provider = await get_google_books_provider(request, session)
-    fetched = await provider.fetch("ebook", provider_id, local_meta.language or "en")
-    assert isinstance(fetched, EbookMetadata)
+    fetched = cast(
+        EbookMetadata, await provider.fetch("ebook", provider_id, local_meta.language or "en")
+    )
 
     if not fetched.authors and local_meta.authors:
         fetched.authors = local_meta.authors

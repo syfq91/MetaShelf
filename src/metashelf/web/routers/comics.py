@@ -2,7 +2,7 @@
 
 import json
 import logging
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -346,8 +346,7 @@ async def comic_scrape_apply(
 
     local_meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
     provider = await get_google_books_provider(request, session)
-    fetched = await provider.fetch("comic", provider_id)
-    assert isinstance(fetched, ComicMetadata)
+    fetched = cast(ComicMetadata, await provider.fetch("comic", provider_id))
 
     if not fetched.number and local_meta.number:
         fetched.number = local_meta.number

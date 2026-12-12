@@ -22,24 +22,24 @@ depends_on: str | Sequence[str] | None = None
 
 _ACTIVE_SCAN_PREDICATE = "type = 'scan_library' AND status IN ('pending', 'running')"
 
+# Static SQL (no interpolated user input); the predicate is repeated because it
+# is a constant, not because it varies at runtime.
+_CANCEL_DUPLICATE_ACTIVE_SCANS = """
+    UPDATE job
+       SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP
+     WHERE type = 'scan_library' AND status IN ('pending', 'running')
+       AND id NOT IN (
+           SELECT MIN(id)
+             FROM job
+            WHERE type = 'scan_library' AND status IN ('pending', 'running')
+            GROUP BY json_extract(payload_json, '$.library_id')
+       )
+"""
+
 
 def upgrade() -> None:
     # Collapse pre-existing duplicates so the unique index can be created.
-    op.execute(
-        sa.text(
-            f"""
-            UPDATE job
-               SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP
-             WHERE {_ACTIVE_SCAN_PREDICATE}
-               AND id NOT IN (
-                   SELECT MIN(id)
-                     FROM job
-                    WHERE {_ACTIVE_SCAN_PREDICATE}
-                    GROUP BY json_extract(payload_json, '$.library_id')
-               )
-            """
-        )
-    )
+    op.execute(sa.text(_CANCEL_DUPLICATE_ACTIVE_SCANS))
     op.create_index(
         "uq_job_active_scan_library",
         "job",
