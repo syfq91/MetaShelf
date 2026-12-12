@@ -63,7 +63,7 @@
 
 {% if has_more %}
 <div hx-get="{{ base_url }}/movies/list?q={{ q | urlencode }}&flt={{ flt }}&sort={{ sort }}&page={{ page + 1 }}"
-     hx-trigger="revealed"
+     hx-trigger="intersect once root:#movie-list-pane"
      hx-swap="outerHTML"
      class="p-3 text-center text-xs opacity-60">
   Loading more...

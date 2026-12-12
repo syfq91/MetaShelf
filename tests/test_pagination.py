@@ -11,15 +11,17 @@ from metashelf.main import create_app
 
 
 @pytest.mark.parametrize(
-    "route,kind,prefix",
+    "route,kind,prefix,pane",
     [
-        ("/ebooks", "ebook", "Book"),
-        ("/comics", "comic", "Comic"),
-        ("/tv", "show", "Show"),
-        ("/music", "artist", "Artist"),
+        ("/ebooks", "ebook", "Book", "ebook-list-pane"),
+        ("/comics", "comic", "Comic", "comic-list-pane"),
+        ("/tv", "show", "Show", "tv-tree-list"),
+        ("/music", "artist", "Artist", "music-list-pane"),
     ],
 )
-async def test_index_pagination(route: str, kind: str, prefix: str, tmp_path: Path) -> None:
+async def test_index_pagination(
+    route: str, kind: str, prefix: str, pane: str, tmp_path: Path
+) -> None:
     app = create_app(settings=Settings(config_dir=tmp_path / "config"))
     with TestClient(app) as client:
         async with app.state.session_factory() as session:
@@ -45,8 +47,12 @@ async def test_index_pagination(route: str, kind: str, prefix: str, tmp_path: Pa
         assert f"{prefix} 001" in r.text
         assert f"{prefix} 050" in r.text
         assert f"{prefix} 051" not in r.text
-        # Infinite-scroll sentinel pointing at the next page fragment.
+        # Infinite-scroll sentinel pointing at the next page fragment. It must
+        # observe the scroll pane (root:), because `revealed` never fires for
+        # elements inside a nested overflow-y-auto container.
         assert f"{route}/list?" in r.text
+        assert f'hx-trigger="intersect once root:#{pane}"' in r.text
+        assert 'hx-trigger="revealed"' not in r.text
 
         r2 = client.get(f"{route}/list?page=2")
         assert r2.status_code == 200

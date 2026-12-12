@@ -47,7 +47,7 @@
       {% endfor %}
 {% if has_more %}
 <div hx-get="{{ base_url }}/ebooks/list?q={{ q | urlencode }}&page={{ page + 1 }}"
-     hx-trigger="revealed"
+     hx-trigger="intersect once root:#ebook-list-pane"
      hx-swap="outerHTML"
      class="p-3 text-center text-xs opacity-60">
   Loading more...
