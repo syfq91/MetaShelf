@@ -30,6 +30,56 @@ def _extract_year(date_str: str | None) -> int | None:
     return None
 
 
+def _artist_credit(credits_raw: object) -> tuple[str, str]:
+    if not isinstance(credits_raw, list) or not credits_raw:
+        return "", ""
+    first = credits_raw[0]
+    if not isinstance(first, dict):
+        return "", ""
+    artist_obj = first.get("artist") or {}
+    artist_mbid = str(artist_obj.get("id") or "") if isinstance(artist_obj, dict) else ""
+    return str(first.get("name") or ""), artist_mbid
+
+
+def _label_name(labels_raw: object) -> str:
+    if not isinstance(labels_raw, list) or not labels_raw:
+        return ""
+    first = labels_raw[0]
+    if not isinstance(first, dict):
+        return ""
+    label = first.get("label") or {}
+    return str(label.get("name") or "") if isinstance(label, dict) else ""
+
+
+def _track_list(media: object) -> list[TrackInfo]:
+    if not isinstance(media, list):
+        return []
+    tracks: list[TrackInfo] = []
+    for medium in media:
+        if not isinstance(medium, dict):
+            continue
+        disc_num = int(medium.get("position") or 1)
+        for track in medium.get("tracks", []):
+            if not isinstance(track, dict):
+                continue
+            length = track.get("length")
+            tracks.append(
+                TrackInfo(
+                    position=int(track.get("position") or len(tracks) + 1),
+                    disc=disc_num,
+                    title=str(track.get("title") or ""),
+                    duration_ms=length if isinstance(length, int) else None,
+                )
+            )
+    return tracks
+
+
+def _tag_names(tags: object) -> list[str]:
+    if not isinstance(tags, list):
+        return []
+    return [str(tag["name"]) for tag in tags if isinstance(tag, dict) and tag.get("name")]
+
+
 class MusicBrainzProvider:
     """MusicBrainz WS/2 async provider (no API key, strict 1 req/sec)."""
 
@@ -186,43 +236,12 @@ class MusicBrainzProvider:
             cache_key,
         )
         rg = data.get("release-group") or {}
-        credits_raw = data.get("artist-credit") or []
-        artist_name = ""
-        artist_mbid = ""
-        if credits_raw and isinstance(credits_raw[0], dict):
-            artist_name = str(credits_raw[0].get("name") or "")
-            artist_obj = credits_raw[0].get("artist") or {}
-            if isinstance(artist_obj, dict):
-                artist_mbid = str(artist_obj.get("id") or "")
-
-        labels_raw = data.get("label-info") or []
-        label_name = ""
-        if labels_raw and isinstance(labels_raw[0], dict):
-            lbl = labels_raw[0].get("label") or {}
-            if isinstance(lbl, dict):
-                label_name = str(lbl.get("name") or "")
-
-        tracks: list[TrackInfo] = []
-        for medium in data.get("media", []):
-            if not isinstance(medium, dict):
-                continue
-            disc_num = int(medium.get("position") or 1)
-            for t in medium.get("tracks", []):
-                if not isinstance(t, dict):
-                    continue
-                tracks.append(
-                    TrackInfo(
-                        position=int(t.get("position") or len(tracks) + 1),
-                        disc=disc_num,
-                        title=str(t.get("title") or ""),
-                        duration_ms=t.get("length") if isinstance(t.get("length"), int) else None,
-                    )
-                )
+        artist_name, artist_mbid = _artist_credit(data.get("artist-credit") or [])
+        label_name = _label_name(data.get("label-info") or [])
+        tracks = _track_list(data.get("media", []))
 
         release_date = str(data.get("date") or "")
-        tags = [
-            str(t["name"]) for t in data.get("tags", []) if isinstance(t, dict) and t.get("name")
-        ]
+        tags = _tag_names(data.get("tags", []))
         return AlbumMetadata(
             title=str(data.get("title") or ""),
             artist=artist_name,

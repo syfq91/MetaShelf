@@ -62,6 +62,41 @@ class VolumeIssueSummary:
     cover_date: str = ""
 
 
+def _person_credit_lists(raw: dict[str, Any]) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = {
+        "writers": [],
+        "pencillers": [],
+        "inkers": [],
+        "colorists": [],
+        "letterers": [],
+        "cover_artists": [],
+        "editors": [],
+    }
+    role_map = {
+        "writer": "writers",
+        "inker": "inkers",
+        "colorist": "colorists",
+        "letterer": "letterers",
+        "cover": "cover_artists",
+        "editor": "editors",
+    }
+    for person in raw.get("person_credits", []):
+        if not isinstance(person, dict) or not person.get("name"):
+            continue
+        name = str(person["name"])
+        roles = {role.strip().lower() for role in str(person.get("role") or "").split(",")}
+        for role, group in role_map.items():
+            if role in roles and name not in groups[group]:
+                groups[group].append(name)
+        if roles & {"penciler", "penciller", "artist"} and name not in groups["pencillers"]:
+            groups["pencillers"].append(name)
+    return groups
+
+
+def _unique_names(names: list[str]) -> list[str]:
+    return list(dict.fromkeys(names))
+
+
 class ComicVineProvider:
     """Comic Vine async provider (API key required, strict rate limit)."""
 
@@ -201,39 +236,10 @@ class ComicVineProvider:
         data = await self._get_json(f"/issue/4000-{provider_id}/", {}, cache_key)
         raw = data.get("results") or {}
 
-        writers: list[str] = []
-        pencillers: list[str] = []
-        inkers: list[str] = []
-        colorists: list[str] = []
-        letterers: list[str] = []
-        cover_artists: list[str] = []
-        editors: list[str] = []
-
-        for person in raw.get("person_credits", []):
-            if not isinstance(person, dict) or not person.get("name"):
-                continue
-            name = str(person["name"])
-            roles = {r.strip().lower() for r in str(person.get("role") or "").split(",")}
-            if "writer" in roles and name not in writers:
-                writers.append(name)
-            is_penciller = bool(roles & {"penciler", "penciller", "artist"})
-            if is_penciller and name not in pencillers:
-                pencillers.append(name)
-            if "inker" in roles and name not in inkers:
-                inkers.append(name)
-            if "colorist" in roles and name not in colorists:
-                colorists.append(name)
-            if "letterer" in roles and name not in letterers:
-                letterers.append(name)
-            if "cover" in roles and name not in cover_artists:
-                cover_artists.append(name)
-            if "editor" in roles and name not in editors:
-                editors.append(name)
-
-        artists: list[str] = []
-        for name in pencillers + inkers + cover_artists:
-            if name not in artists:
-                artists.append(name)
+        credits = _person_credit_lists(raw)
+        artists = _unique_names(
+            credits["pencillers"] + credits["inkers"] + credits["cover_artists"]
+        )
 
         vol = raw.get("volume") or {}
         year, month, day = _parse_date_parts(raw.get("cover_date"))
@@ -248,14 +254,14 @@ class ComicVineProvider:
             month=month,
             day=day,
             summary=_strip_html(raw.get("description")),
-            writers=writers,
+            writers=credits["writers"],
             artists=artists,
-            pencillers=pencillers,
-            inkers=inkers,
-            colorists=colorists,
-            letterers=letterers,
-            cover_artists=cover_artists,
-            editors=editors,
+            pencillers=credits["pencillers"],
+            inkers=credits["inkers"],
+            colorists=credits["colorists"],
+            letterers=credits["letterers"],
+            cover_artists=credits["cover_artists"],
+            editors=credits["editors"],
             publisher=str(publisher_obj.get("name") or ""),
             format=str(vol.get("format") or ""),
             characters=_credit_names(raw, "character_credits"),

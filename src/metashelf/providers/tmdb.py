@@ -77,6 +77,76 @@ def _extract_certification(release_dates_data: dict[str, Any], lang: str = "en-U
     return ""
 
 
+def _actors(cast_raw: object) -> list[ActorCredit]:
+    if not isinstance(cast_raw, list):
+        return []
+    actors: list[ActorCredit] = []
+    for idx, member in enumerate(cast_raw[:25]):
+        if not isinstance(member, dict) or not member.get("name"):
+            continue
+        profile = member.get("profile_path")
+        order = member.get("order")
+        actors.append(
+            ActorCredit(
+                name=str(member["name"]),
+                role=str(member.get("character") or ""),
+                order=order if isinstance(order, int) else idx,
+                thumb=f"{TMDB_IMAGE_BASE}/w185{profile}" if profile else "",
+            )
+        )
+    return actors
+
+
+def _crew_names(crew_raw: object) -> tuple[list[str], list[str]]:
+    if not isinstance(crew_raw, list):
+        return [], []
+    directors: list[str] = []
+    writers: list[str] = []
+    for crew in crew_raw:
+        if not isinstance(crew, dict) or not crew.get("name"):
+            continue
+        job = str(crew.get("job") or "")
+        name = str(crew["name"])
+        if job == "Director" and name not in directors:
+            directors.append(name)
+        elif job in {"Writer", "Screenplay", "Story"} and name not in writers:
+            writers.append(name)
+    return directors, writers
+
+
+def _names(data: dict[str, Any], key: str) -> list[str]:
+    entries = data.get(key)
+    if not isinstance(entries, list):
+        return []
+    return [
+        str(entry["name"]) for entry in entries if isinstance(entry, dict) and entry.get("name")
+    ]
+
+
+def _rating(data: dict[str, Any]) -> float | None:
+    average = data.get("vote_average")
+    return round(float(average), 2) if average is not None else None
+
+
+def _votes(data: dict[str, Any]) -> int | None:
+    votes = data.get("vote_count")
+    return votes if isinstance(votes, int) else None
+
+
+def _content_rating(data: dict[str, Any], lang: str) -> str:
+    preferred_country = lang.split("-")[1].upper() if "-" in lang else "US"
+    results = (data.get("content_ratings") or {}).get("results", [])
+    for target_code in (preferred_country, "US"):
+        for entry in results:
+            if (
+                isinstance(entry, dict)
+                and str(entry.get("iso_3166_1") or "").upper() == target_code
+                and entry.get("rating")
+            ):
+                return str(entry["rating"])
+    return ""
+
+
 class TMDBProvider:
     """The Movie Database (TMDB) v3 async provider."""
 
@@ -213,34 +283,8 @@ class TMDBProvider:
 
         release_date = str(data.get("release_date") or "")
         credits_data = data.get("credits") or {}
-        cast_raw = credits_data.get("cast", [])
-        crew_raw = credits_data.get("crew", [])
-
-        actors: list[ActorCredit] = []
-        for idx, member in enumerate(cast_raw[:25]):
-            if not isinstance(member, dict) or not member.get("name"):
-                continue
-            profile = member.get("profile_path")
-            actors.append(
-                ActorCredit(
-                    name=str(member["name"]),
-                    role=str(member.get("character") or ""),
-                    order=member.get("order") if isinstance(member.get("order"), int) else idx,
-                    thumb=f"{TMDB_IMAGE_BASE}/w185{profile}" if profile else "",
-                )
-            )
-
-        directors: list[str] = []
-        writers: list[str] = []
-        for crew in crew_raw:
-            if not isinstance(crew, dict) or not crew.get("name"):
-                continue
-            job = str(crew.get("job") or "")
-            name = str(crew["name"])
-            if job == "Director" and name not in directors:
-                directors.append(name)
-            elif job in {"Writer", "Screenplay", "Story"} and name not in writers:
-                writers.append(name)
+        actors = _actors(credits_data.get("cast", []))
+        directors, writers = _crew_names(credits_data.get("crew", []))
 
         collection_data = data.get("belongs_to_collection")
         collection_name = (
@@ -260,29 +304,13 @@ class TMDBProvider:
             outline=overview,
             runtime=data.get("runtime") if isinstance(data.get("runtime"), int) else None,
             mpaa=mpaa,
-            rating=(
-                round(float(data["vote_average"]), 2)
-                if data.get("vote_average") is not None
-                else None
-            ),
-            votes=data.get("vote_count") if isinstance(data.get("vote_count"), int) else None,
+            rating=_rating(data),
+            votes=_votes(data),
             imdb_id=str(data.get("imdb_id") or ""),
             tmdb_id=str(data.get("id") or provider_id),
-            genres=[
-                str(g["name"])
-                for g in data.get("genres", [])
-                if isinstance(g, dict) and g.get("name")
-            ],
-            studios=[
-                str(s["name"])
-                for s in data.get("production_companies", [])
-                if isinstance(s, dict) and s.get("name")
-            ],
-            countries=[
-                str(c["name"])
-                for c in data.get("production_countries", [])
-                if isinstance(c, dict) and c.get("name")
-            ],
+            genres=_names(data, "genres"),
+            studios=_names(data, "production_companies"),
+            countries=_names(data, "production_countries"),
             directors=directors,
             writers=writers,
             actors=actors,
@@ -300,34 +328,8 @@ class TMDBProvider:
         ext = data.get("external_ids") or {}
         credits_data = data.get("credits") or {}
 
-        actors: list[ActorCredit] = []
-        for idx, member in enumerate(credits_data.get("cast", [])[:25]):
-            if not isinstance(member, dict) or not member.get("name"):
-                continue
-            profile = member.get("profile_path")
-            actors.append(
-                ActorCredit(
-                    name=str(member["name"]),
-                    role=str(member.get("character") or ""),
-                    order=member.get("order") if isinstance(member.get("order"), int) else idx,
-                    thumb=f"{TMDB_IMAGE_BASE}/w185{profile}" if profile else "",
-                )
-            )
-
-        mpaa = ""
-        preferred_country = lang.split("-")[1].upper() if "-" in lang else "US"
-        cr_results = (data.get("content_ratings") or {}).get("results", [])
-        for target_code in (preferred_country, "US"):
-            for entry in cr_results:
-                if (
-                    isinstance(entry, dict)
-                    and str(entry.get("iso_3166_1") or "").upper() == target_code
-                    and entry.get("rating")
-                ):
-                    mpaa = str(entry["rating"])
-                    break
-            if mpaa:
-                break
+        actors = _actors(credits_data.get("cast", []))
+        mpaa = _content_rating(data, lang)
 
         overview = str(data.get("overview") or "")
         return ShowMetadata(
@@ -341,30 +343,14 @@ class TMDBProvider:
             plot=overview,
             outline=overview,
             mpaa=mpaa,
-            rating=(
-                round(float(data["vote_average"]), 2)
-                if data.get("vote_average") is not None
-                else None
-            ),
-            votes=data.get("vote_count") if isinstance(data.get("vote_count"), int) else None,
+            rating=_rating(data),
+            votes=_votes(data),
             tmdb_id=str(data.get("id") or provider_id),
             tvdb_id=str(ext.get("tvdb_id") or "") if ext.get("tvdb_id") else "",
             imdb_id=str(ext.get("imdb_id") or ""),
-            genres=[
-                str(g["name"])
-                for g in data.get("genres", [])
-                if isinstance(g, dict) and g.get("name")
-            ],
-            studios=[
-                str(n["name"])
-                for n in data.get("networks", [])
-                if isinstance(n, dict) and n.get("name")
-            ],
-            countries=[
-                str(c["name"])
-                for c in data.get("production_countries", [])
-                if isinstance(c, dict) and c.get("name")
-            ],
+            genres=_names(data, "genres"),
+            studios=_names(data, "networks"),
+            countries=_names(data, "production_countries"),
             actors=actors,
         )
 
