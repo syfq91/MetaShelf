@@ -22,6 +22,7 @@ from metashelf.domain.models import (
 )
 from metashelf.readers.kodi_nfo_music import read_album_nfo, read_artist_nfo
 from metashelf.scanner._common import ScanStats
+from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".wv"}
@@ -121,9 +122,9 @@ async def _upsert_artwork(
 
 async def scan_music_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a music library root incrementally into artist -> album -> track hierarchy."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     stats = ScanStats()
-    if not root.exists() or not root.is_dir():
+    if not await path_exists(root) or not await path_is_dir(root):
         return stats
 
     existing_rows = (
@@ -131,10 +132,9 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
     )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
-    audio_files = sorted(
-        p
-        for p in root.rglob("*")
-        if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS and not p.name.startswith(".")
+    audio_files = await collect_files(
+        root,
+        lambda p: p.suffix.lower() in AUDIO_EXTENSIONS and not p.name.startswith("."),
     )
 
     artists_seen: dict[str, Item] = {}

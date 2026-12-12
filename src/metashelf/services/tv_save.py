@@ -21,6 +21,7 @@ from metashelf.providers.base import ProviderError
 from metashelf.providers.fanart import FanartTVProvider
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
+from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_tv import write_episode_nfo, write_tvshow_nfo
@@ -66,7 +67,7 @@ async def save_show_to_disk(
     library: Library,
 ) -> Path:
     """Write tvshow.nfo atomically, preserving unknown XML elements."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     show_dir = resolve_within_root(show_item.rel_path, root)
     nfo_path = show_dir / "tvshow.nfo"
 
@@ -114,7 +115,7 @@ async def save_episode_to_disk(
     episode_blocks: list[EpisodeMetadata] | None = None,
 ) -> Path:
     """Write <episode>.nfo atomically, supporting multi-episode stacked blocks."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(ep_item.rel_path, root)
     nfo_path = video_path.with_suffix(".nfo")
 
@@ -172,7 +173,7 @@ async def fill_missing_show_artwork_from_fanart(
     if not tvdb_id:
         return 0
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     show_dir = resolve_within_root(show_item.rel_path, root)
     fanart = FanartTVProvider(api_key=fanart_api_key, http_client=http_client)
     try:
@@ -220,7 +221,7 @@ async def fetch_all_episodes_for_show(
     if not tmdb_id:
         raise ValueError(f"Show '{show_item.title}' is not matched to a TMDB ID.")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     show_dir = resolve_within_root(show_item.rel_path, root)
 
     # 1. Ensure show-level poster & fanart

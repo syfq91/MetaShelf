@@ -2,7 +2,6 @@
 
 import html
 import json
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, Query, Request, UploadFile, status
@@ -13,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from metashelf.db.models import Library
 from metashelf.domain.models import LibraryType
 from metashelf.jobs.scheduler import parse_cron_interval_seconds
+from metashelf.services.fs import path_exists, path_is_dir, resolve_path
 from metashelf.services.library_prefs import (
     LibraryPreferences,
     get_library_prefs,
@@ -128,8 +128,8 @@ async def create_library(
     elif scan_cron.strip() and parse_cron_interval_seconds(scan_cron) is None:
         error = "Unsupported scan schedule. Use e.g. '*/15 * * * *', '0 3 * * *', or '@daily'."
     else:
-        resolved = Path(clean_root).resolve()
-        if not resolved.exists() or not resolved.is_dir():
+        resolved = await resolve_path(clean_root)
+        if not await path_exists(resolved) or not await path_is_dir(resolved):
             error = f"Directory does not exist: {resolved}"
         else:
             existing = (

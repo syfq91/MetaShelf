@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -38,6 +37,7 @@ from metashelf.scanner.ebook import scan_ebook_library
 from metashelf.scanner.movie import scan_movie_library
 from metashelf.scanner.music import scan_music_library
 from metashelf.scanner.tv import scan_tv_library
+from metashelf.services.fs import resolve_path
 from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
 from metashelf.services.settings_store import (
@@ -169,7 +169,7 @@ async def handle_fetch_subtitles(
         http_client=http_client,
         cache=ProviderResponseCache(session),
     )
-    root = Path(lib.root_path).resolve()
+    root = await resolve_path(lib.root_path)
 
     job.total = len(items)
     job.progress = 0
@@ -270,7 +270,7 @@ async def handle_fetch_lyrics(
         http_client=http_client,
         cache=ProviderResponseCache(session),
     )
-    root = Path(lib.root_path).resolve()
+    root = await resolve_path(lib.root_path)
 
     job.total = len(tracks)
     job.progress = 0

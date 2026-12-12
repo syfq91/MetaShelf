@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from difflib import SequenceMatcher
-from pathlib import Path
 
 import httpx
 from sqlalchemy import select
@@ -14,6 +13,7 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ItemState, MovieMetadata
 from metashelf.providers.base import Candidate, Provider, SearchQuery
 from metashelf.scanner.parser import parse_movie_filename
+from metashelf.services.fs import resolve_path
 from metashelf.services.movie_save import resolve_movie_artwork_target, save_movie_to_disk
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
@@ -117,7 +117,7 @@ async def auto_match_movie_item(
     item.provider_ids_json = json.dumps(provider_ids)
     item.metadata_json = meta.model_dump_json()
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(item.rel_path, root)
 
     for art_type in (ArtworkType.POSTER.value, ArtworkType.FANART.value):

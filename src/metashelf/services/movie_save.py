@@ -12,6 +12,7 @@ from metashelf.domain.models import ArtworkType, ItemState, MovieMetadata
 from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 from metashelf.scanner.movie import find_movie_artwork, find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
+from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.kodi_nfo_movie import write_movie_nfo
 
@@ -46,7 +47,7 @@ async def save_movie_to_disk(
     naming_scheme: str = "file",
 ) -> Path:
     """Write movie NFO sidecar atomically, preserving unknown XML tags."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(item.rel_path, root)
     existing_nfo = find_movie_nfo(video_path)
 
@@ -93,7 +94,7 @@ async def revert_movie_from_disk(
     library: Library,
 ) -> None:
     """Reload movie metadata from existing NFO on disk, or fallback to filename parse."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(item.rel_path, root)
     nfo_path = find_movie_nfo(video_path)
     parsed_name = parse_movie_filename(item.rel_path)

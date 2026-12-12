@@ -2,7 +2,6 @@
 
 import json
 import logging
-from pathlib import Path
 
 import httpx
 from sqlalchemy import select
@@ -14,6 +13,7 @@ from metashelf.providers.base import SearchQuery
 from metashelf.providers.googlebooks import GoogleBooksProvider
 from metashelf.providers.openlibrary import OpenLibraryProvider
 from metashelf.readers.opf_ebook import read_opf_file
+from metashelf.services.fs import resolve_path
 from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
@@ -30,7 +30,7 @@ async def auto_match_ebook_library(
     http_client: httpx.AsyncClient,
 ) -> int:
     """Auto-match unmatched ebooks using ISBN-first search, then title+author."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     prefs = await get_library_prefs(session, library.id)
     items = (
         (

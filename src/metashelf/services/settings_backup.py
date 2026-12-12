@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from metashelf.db.models import Library, Setting
 from metashelf.domain.models import LibraryType
+from metashelf.services.fs import path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +67,8 @@ async def import_settings_bundle(
         raw_root = str(entry["root_path"]).strip()
         if not raw_root:
             raise ValueError("Library 'root_path' must not be empty.")
-        resolved = Path(raw_root).resolve()
-        if not resolved.exists() or not resolved.is_dir():
+        resolved = await resolve_path(raw_root)
+        if not await path_exists(resolved) or not await path_is_dir(resolved):
             raise ValueError(f"Directory does not exist: {resolved}")
         name = str(entry.get("name") or resolved.name).strip() or resolved.name
         enabled = bool(entry.get("enabled", True))

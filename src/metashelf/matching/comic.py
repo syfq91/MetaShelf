@@ -17,6 +17,7 @@ from metashelf.matching.cover_hash import covers_look_same
 from metashelf.providers.base import Candidate, SearchQuery
 from metashelf.providers.comicvine import ComicVineProvider, VolumeIssueSummary
 from metashelf.readers.comicinfo_xml import read_comicinfo_file
+from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import (
     ArtworkDownloadError,
@@ -114,7 +115,7 @@ async def auto_match_comic_library(
     cover_source: str = "provider",
 ) -> int:
     """Auto-match unmatched CBZ comics by series volume and issue number."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     items = (
         (
             await session.execute(

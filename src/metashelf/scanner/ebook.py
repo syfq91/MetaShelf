@@ -2,7 +2,6 @@
 
 import json
 import logging
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,15 +10,16 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
 from metashelf.readers.opf_ebook import read_epub_embedded_opf, read_opf_file
 from metashelf.scanner._common import ScanStats
+from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
 
 
 async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan an ebook library root for .epub files incrementally."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     stats = ScanStats()
-    if not root.exists() or not root.is_dir():
+    if not await path_exists(root) or not await path_is_dir(root):
         return stats
 
     existing_rows = (
@@ -27,10 +27,9 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
     )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
-    epub_files = sorted(
-        p
-        for p in root.rglob("*")
-        if p.is_file() and p.suffix.lower() == ".epub" and not p.name.startswith(".")
+    epub_files = await collect_files(
+        root,
+        lambda p: p.suffix.lower() == ".epub" and not p.name.startswith("."),
     )
 
     for epub_path in epub_files:

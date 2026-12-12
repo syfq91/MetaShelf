@@ -2,7 +2,6 @@
 
 import json
 import logging
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -13,6 +12,7 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, EbookMetadata, ItemKind, ItemState
 from metashelf.providers.base import ProviderError, SearchQuery
 from metashelf.readers.opf_ebook import read_opf_file
+from metashelf.services.fs import resolve_path
 from metashelf.services.googlebooks_scrape import (
     get_google_books_provider,
     save_googlebooks_cover,
@@ -192,7 +192,7 @@ async def ebook_save(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     epub_path = resolve_within_root(item.rel_path, root)
     opf_path = epub_path.with_suffix(".opf")
 
@@ -336,7 +336,7 @@ async def ebook_scrape_apply(
     if not fetched.title:
         fetched.title = local_meta.title or item.title
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     epub_path = resolve_within_root(item.rel_path, root)
     cover_path = epub_path.parent / "cover.jpg"
     await save_googlebooks_cover(

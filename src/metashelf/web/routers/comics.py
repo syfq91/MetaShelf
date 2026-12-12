@@ -2,7 +2,6 @@
 
 import json
 import logging
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -13,6 +12,7 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState
 from metashelf.providers.base import ProviderError, SearchQuery
 from metashelf.readers.comicinfo_xml import read_comicinfo_file
+from metashelf.services.fs import resolve_path
 from metashelf.services.googlebooks_scrape import (
     get_google_books_provider,
     save_googlebooks_cover,
@@ -214,7 +214,7 @@ async def comic_save(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     cbz_path = resolve_within_root(item.rel_path, root)
     xml_path = cbz_path.with_suffix(".xml")
 
@@ -358,7 +358,7 @@ async def comic_scrape_apply(
     if not fetched.title:
         fetched.title = local_meta.title or item.title
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     cbz_path = resolve_within_root(item.rel_path, root)
     cover_path = cbz_path.with_suffix(".jpg")
     await save_googlebooks_cover(

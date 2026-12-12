@@ -27,6 +27,7 @@ from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.movie import find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
 from metashelf.services.batch import execute_batch_action
+from metashelf.services.fs import resolve_path
 from metashelf.services.grouping import group_items_by_folder
 from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.movie_save import (
@@ -114,7 +115,7 @@ async def _detail_context(
     nfo_rel = ""
     subtitles_on_disk: list[Path] = []
     if library is not None:
-        root = Path(library.root_path).resolve()
+        root = await resolve_path(library.root_path)
         video_path = resolve_within_root(item.rel_path, root)
         nfo_path = find_movie_nfo(video_path)
         if nfo_path is not None:
@@ -564,7 +565,7 @@ async def scrape_apply(
     item.state = ItemState.DIRTY.value
 
     # Download selected artwork
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(item.rel_path, root)
     http_client: httpx.AsyncClient = request.app.state.http_client
 
@@ -639,7 +640,8 @@ async def movie_subtitles_search(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    video_path = resolve_within_root(item.rel_path, Path(library.root_path).resolve())
+    root = await resolve_path(library.root_path)
+    video_path = resolve_within_root(item.rel_path, root)
     meta = MovieMetadata.model_validate_json(item.metadata_json or "{}")
     sub_candidates: list[SubtitleCandidate] = []
     sub_error: str | None = None
@@ -685,7 +687,7 @@ async def movie_subtitles_download(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     video_path = resolve_within_root(item.rel_path, root)
     is_forced = forced.lower() == "true"
     is_hi = hearing_impaired.lower() == "true"

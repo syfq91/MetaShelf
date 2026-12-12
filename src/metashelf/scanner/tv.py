@@ -19,6 +19,7 @@ from metashelf.domain.models import (
 from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
 from metashelf.scanner._common import VIDEO_EXTENSIONS, ScanStats, is_ignored_video
 from metashelf.scanner.parser import parse_show_folder_name, parse_tv_episode_filename
+from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +91,9 @@ async def _upsert_artwork(
 
 async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a TV library root incrementally into show -> season -> episode hierarchy."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     stats = ScanStats()
-    if not root.exists() or not root.is_dir():
+    if not await path_exists(root) or not await path_is_dir(root):
         return stats
 
     existing_rows = (
@@ -100,13 +101,13 @@ async def scan_tv_library(session: AsyncSession, library: Library) -> ScanStats:
     )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
-    video_files = sorted(
-        p
-        for p in root.rglob("*")
-        if p.is_file()
-        and p.suffix.lower() in VIDEO_EXTENSIONS
-        and not p.name.startswith(".")
-        and not is_ignored_video(p)
+    video_files = await collect_files(
+        root,
+        lambda p: (
+            p.suffix.lower() in VIDEO_EXTENSIONS
+            and not p.name.startswith(".")
+            and not is_ignored_video(p)
+        ),
     )
 
     shows_seen: dict[str, Item] = {}

@@ -16,6 +16,7 @@ from watchfiles import awatch
 from metashelf.db.models import Job, Library
 from metashelf.domain.models import JobStatus, JobType
 from metashelf.jobs.queue import enqueue_scan_library_job
+from metashelf.services.fs import path_exists, resolve_path
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +198,11 @@ class LibraryWatcher:
             libraries = list(
                 (await session.scalars(select(Library).where(Library.enabled.is_(True)))).all()
             )
-        return [
-            (lib.id, Path(lib.root_path).resolve())
-            for lib in libraries
-            if Path(lib.root_path).exists()
-        ]
+        roots: list[tuple[int, Path]] = []
+        for lib in libraries:
+            if await path_exists(lib.root_path):
+                roots.append((lib.id, await resolve_path(lib.root_path)))
+        return roots
 
     async def _loop(self) -> None:
         # Reload roots on every watch session and restart after failures so
@@ -219,7 +220,7 @@ class LibraryWatcher:
                     stop_event=self._stop_event,
                     debounce=self._debounce_ms,
                 ):
-                    changed_paths = [Path(p).resolve() for _, p in changes]
+                    changed_paths = [await resolve_path(p) for _, p in changes]
                     async with self._session_factory() as session:
                         for lib_id, root_path in roots:
                             if any(

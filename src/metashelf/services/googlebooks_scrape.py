@@ -12,6 +12,7 @@ from metashelf.db.models import Artwork, Item
 from metashelf.domain.models import ArtworkType
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.googlebooks import GoogleBooksProvider
+from metashelf.services.fs import resolve_path
 from metashelf.services.settings_store import SETTING_GOOGLE_BOOKS_KEY, get_setting_value
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 
@@ -52,7 +53,9 @@ async def save_googlebooks_cover(
         logger.warning("Google Books cover download failed: %s", exc)
         return
 
-    rel_art = str(cover_path.resolve().relative_to(root.resolve()))
+    resolved_cover = await resolve_path(cover_path)
+    resolved_root = await resolve_path(root)
+    rel_art = str(resolved_cover.relative_to(resolved_root))
     existing = (
         await session.execute(
             select(Artwork).where(

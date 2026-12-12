@@ -1,6 +1,6 @@
 """Music library view, Artist -> Album -> Track tree, and NFO saving."""
 
-from pathlib import Path
+import asyncio
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request
@@ -19,6 +19,7 @@ from metashelf.domain.models import (
 from metashelf.providers.base import LyricsQuery
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.lrclib import LRCLIBProvider
+from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
 from metashelf.web.routers._common import serve_artwork
@@ -101,11 +102,14 @@ async def _music_detail_context(
         track_meta = TrackMetadata.model_validate_json(item.metadata_json or "{}")
         library = await session.get(Library, item.library_id)
         if library is not None:
-            audio_path = resolve_within_root(item.rel_path, Path(library.root_path).resolve())
+            root = await resolve_path(library.root_path)
+            audio_path = resolve_within_root(item.rel_path, root)
             existing_lyrics = find_existing_lyrics(audio_path)
             if existing_lyrics is not None:
                 lyrics_file_name = existing_lyrics.name
-                lyrics_text = existing_lyrics.read_text(encoding="utf-8", errors="replace")
+                lyrics_text = await asyncio.to_thread(
+                    existing_lyrics.read_text, encoding="utf-8", errors="replace"
+                )
 
     return {
         "item": item,
@@ -360,7 +364,7 @@ async def music_save(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     target_dir = resolve_within_root(item.rel_path, root)
     if item.kind == ItemKind.ARTIST.value:
         a_meta = ArtistMetadata.model_validate_json(item.metadata_json or "{}")
@@ -402,7 +406,7 @@ async def fetch_track_lyrics_route(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     audio_path = resolve_within_root(item.rel_path, root)
     t_meta = TrackMetadata.model_validate_json(item.metadata_json or "{}")
     dur_s = int(t_meta.duration_ms / 1000) if t_meta.duration_ms else None

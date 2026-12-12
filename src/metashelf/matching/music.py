@@ -4,7 +4,6 @@ import json
 import logging
 import re
 from difflib import SequenceMatcher
-from pathlib import Path
 
 import httpx
 from sqlalchemy import select
@@ -22,6 +21,7 @@ from metashelf.domain.models import (
 from metashelf.providers.base import Candidate, SearchQuery
 from metashelf.providers.coverart import CoverArtArchiveProvider
 from metashelf.providers.musicbrainz import MusicBrainzProvider
+from metashelf.services.fs import resolve_path
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_music import write_album_nfo, write_artist_nfo
@@ -125,7 +125,7 @@ async def auto_match_music_library(
     http_client: httpx.AsyncClient,
 ) -> int:
     """Auto-match unmatched artists and albums in a music library."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     matched_count = 0
 
     artists = (

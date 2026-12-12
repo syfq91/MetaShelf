@@ -24,6 +24,7 @@ from metashelf.domain.models import (
 from metashelf.readers.comicinfo_xml import read_cbz_embedded_comicinfo, read_comicinfo_file
 from metashelf.scanner._common import ScanStats
 from metashelf.scanner.parser import parse_comic_filename
+from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
 
 logger = logging.getLogger(__name__)
 
@@ -75,9 +76,9 @@ def _archive_pages(cbz_path: Path) -> tuple[int, list[ComicPageInfo]]:
 
 async def scan_comic_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a comic library root for .cbz files incrementally."""
-    root = Path(library.root_path).resolve()
+    root = await resolve_path(library.root_path)
     stats = ScanStats()
-    if not root.exists() or not root.is_dir():
+    if not await path_exists(root) or not await path_is_dir(root):
         return stats
 
     existing_rows = (
@@ -85,10 +86,9 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
     )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
-    cbz_files = sorted(
-        p
-        for p in root.rglob("*")
-        if p.is_file() and p.suffix.lower() == ".cbz" and not p.name.startswith(".")
+    cbz_files = await collect_files(
+        root,
+        lambda p: p.suffix.lower() == ".cbz" and not p.name.startswith("."),
     )
 
     for cbz_path in cbz_files:
