@@ -47,31 +47,24 @@ def _clean_isbn(raw: str) -> str:
     return m.group(1).upper() if m else ""
 
 
-def read_opf_bytes(data: bytes) -> ParsedOpf:
-    """Parse OPF XML bytes into EbookMetadata + preserved unknown metadata elements."""
-    parser = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
-    root = etree.fromstring(data, parser)
+def _metadata_element(root: etree._Element) -> etree._Element:
     meta_el = root.find(f"{{{OPF_NS}}}metadata")
     if meta_el is None:
         meta_el = root.find("metadata")
     if meta_el is None:
         raise ValueError("OPF document missing <metadata> element")
+    return meta_el
 
-    def _dc_texts(local: str) -> list[str]:
-        vals: list[str] = []
-        for el in meta_el.findall(f"{{{DC_NS}}}{local}"):
-            if el.text and el.text.strip():
-                vals.append(el.text.strip())
-        return vals
 
-    titles = _dc_texts("title")
-    creators = _dc_texts("creator")
-    publishers = _dc_texts("publisher")
-    dates = _dc_texts("date")
-    languages = _dc_texts("language")
-    descriptions = _dc_texts("description")
-    subjects = _dc_texts("subject")
+def _dc_texts(meta_el: etree._Element, local: str) -> list[str]:
+    return [
+        el.text.strip()
+        for el in meta_el.findall(f"{{{DC_NS}}}{local}")
+        if el.text and el.text.strip()
+    ]
 
+
+def _parse_identifiers(meta_el: etree._Element) -> tuple[str, str, str]:
     isbn = ""
     ol_id = ""
     gb_id = ""
@@ -79,63 +72,99 @@ def read_opf_bytes(data: bytes) -> ParsedOpf:
         val = (ident.text or "").strip()
         if not val:
             continue
-        scheme = ""
-        for k, v in ident.attrib.items():
-            if str(k).endswith("scheme"):
-                scheme = str(v).upper()
+        scheme = next(
+            (
+                str(value).upper()
+                for key, value in ident.attrib.items()
+                if str(key).endswith("scheme")
+            ),
+            "",
+        )
         if scheme == "OPENLIBRARY":
             ol_id = val
         elif scheme == "GOOGLEBOOKS":
             gb_id = val
         elif not isbn:
             isbn = _clean_isbn(val)
+    return isbn, ol_id, gb_id
 
-    # Series: support EPUB 3.3 belongs-to-collection & EPUB 2 calibre:series
+
+def _unique_metas(meta_el: etree._Element) -> list[etree._Element]:
+    """Return namespaced and plain <meta> elements without duplicates."""
+    seen_ids: set[int] = set()
+    unique: list[etree._Element] = []
+    for meta in meta_el.findall(f"{{{OPF_NS}}}meta") + meta_el.findall("meta"):
+        if id(meta) not in seen_ids:
+            seen_ids.add(id(meta))
+            unique.append(meta)
+    return unique
+
+
+def _parse_series(
+    unique_metas: list[etree._Element],
+) -> tuple[str, str, set[int]]:
+    """Extract series name/index from EPUB 3 and calibre metadata elements."""
     series = ""
     series_index = ""
     collection_id = ""
-    unknown_elements: list[etree._Element] = []
+    handled: set[int] = set()
+    for meta in unique_metas:
+        prop = meta.get("property") or ""
+        name = meta.get("name") or ""
+        if prop == "belongs-to-collection" and meta.text and meta.text.strip():
+            series = meta.text.strip()
+            collection_id = meta.get("id") or ""
+            handled.add(id(meta))
+        elif name == "calibre:series" and meta.get("content"):
+            series = str(meta.get("content")).strip()
+            handled.add(id(meta))
+        elif name == "calibre:series_index" and meta.get("content"):
+            series_index = str(meta.get("content")).strip()
+            handled.add(id(meta))
 
-    all_metas = meta_el.findall(f"{{{OPF_NS}}}meta") + meta_el.findall("meta")
-    # Deduplicate in case of namespace matching
-    seen_ids: set[int] = set()
-    unique_metas: list[etree._Element] = []
-    for m in all_metas:
-        if id(m) not in seen_ids:
-            seen_ids.add(id(m))
-            unique_metas.append(m)
-
-    handled_metas: set[int] = set()
-    for m in unique_metas:
-        prop = m.get("property") or ""
-        name = m.get("name") or ""
-        if prop == "belongs-to-collection" and m.text and m.text.strip():
-            series = m.text.strip()
-            collection_id = m.get("id") or ""
-            handled_metas.add(id(m))
-        elif name == "calibre:series" and m.get("content"):
-            series = str(m.get("content")).strip()
-            handled_metas.add(id(m))
-        elif name == "calibre:series_index" and m.get("content"):
-            series_index = str(m.get("content")).strip()
-            handled_metas.add(id(m))
-
-    for m in unique_metas:
-        prop = m.get("property") or ""
-        refines = (m.get("refines") or "").lstrip("#")
-        if prop == "group-position" and m.text and m.text.strip():
+    for meta in unique_metas:
+        prop = meta.get("property") or ""
+        refines = (meta.get("refines") or "").lstrip("#")
+        if prop == "group-position" and meta.text and meta.text.strip():
             if not collection_id or refines == collection_id:
-                series_index = m.text.strip()
-            handled_metas.add(id(m))
+                series_index = meta.text.strip()
+            handled.add(id(meta))
         elif prop == "collection-type" and (not collection_id or refines == collection_id):
-            handled_metas.add(id(m))
+            handled.add(id(meta))
+    return series, series_index, handled
 
-    for child in meta_el:
-        if not isinstance(child.tag, str):
-            continue
-        if child.tag in KNOWN_DC_TAGS or id(child) in handled_metas:
-            continue
-        unknown_elements.append(child)
+
+def _collect_unknown(
+    meta_el: etree._Element,
+    handled_metas: set[int],
+) -> list[etree._Element]:
+    return [
+        child
+        for child in meta_el
+        if isinstance(child.tag, str)
+        and child.tag not in KNOWN_DC_TAGS
+        and id(child) not in handled_metas
+    ]
+
+
+def read_opf_bytes(data: bytes) -> ParsedOpf:
+    """Parse OPF XML bytes into EbookMetadata + preserved unknown metadata elements."""
+    parser = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
+    root = etree.fromstring(data, parser)
+    meta_el = _metadata_element(root)
+
+    titles = _dc_texts(meta_el, "title")
+    creators = _dc_texts(meta_el, "creator")
+    publishers = _dc_texts(meta_el, "publisher")
+    dates = _dc_texts(meta_el, "date")
+    languages = _dc_texts(meta_el, "language")
+    descriptions = _dc_texts(meta_el, "description")
+    subjects = _dc_texts(meta_el, "subject")
+
+    isbn, ol_id, gb_id = _parse_identifiers(meta_el)
+    unique_metas = _unique_metas(meta_el)
+    series, series_index, handled_metas = _parse_series(unique_metas)
+    unknown_elements = _collect_unknown(meta_el, handled_metas)
 
     pub_date = dates[0] if dates else ""
     ebook_meta = EbookMetadata(

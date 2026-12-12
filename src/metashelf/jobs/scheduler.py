@@ -31,6 +31,30 @@ _CRON_ALIASES = {
 }
 
 
+def _step_seconds(field: str, unit: int) -> int | None:
+    if not field.startswith("*/"):
+        return None
+    step = field[2:]
+    if not step.isdigit() or int(step) <= 0:
+        return None
+    return int(step) * unit
+
+
+def _calendar_interval(
+    minute: str,
+    hour: str,
+    dom: str,
+    dow: str,
+) -> int | None:
+    if not (minute.isdigit() and hour.isdigit()):
+        return None
+    if dom.isdigit() and dow == "*":
+        return 2592000  # monthly
+    if dom == "*" and dow.isdigit():
+        return 604800  # weekly
+    return None
+
+
 def parse_cron_interval_seconds(cron_expr: str) -> int | None:
     """Parse common 5-field cron expressions or @aliases into an approximate interval in seconds.
 
@@ -51,29 +75,19 @@ def parse_cron_interval_seconds(cron_expr: str) -> int | None:
     minute, hour, dom, month, dow = parts
     if month != "*" or (dom != "*" and dow != "*"):
         return None
-    if dom.isdigit() and dow == "*" and minute.isdigit() and hour.isdigit():
-        return 2592000
-    if dom == "*" and dow.isdigit() and minute.isdigit() and hour.isdigit():
-        return 604800
 
-    if minute.startswith("*/") and hour == "*":
-        step = minute[2:]
-        if step.isdigit() and int(step) > 0:
-            return int(step) * 60
-        return None
+    calendar = _calendar_interval(minute, hour, dom, dow)
+    if calendar is not None:
+        return calendar
 
+    if hour == "*" and minute.startswith("*/"):
+        return _step_seconds(minute, 60)
     if minute.isdigit() and hour.startswith("*/"):
-        step = hour[2:]
-        if step.isdigit() and int(step) > 0:
-            return int(step) * 3600
-        return None
-
+        return _step_seconds(hour, 3600)
     if minute.isdigit() and hour == "*":
         return 3600
-
     if minute.isdigit() and hour.isdigit():
         return 86400
-
     return None
 
 
