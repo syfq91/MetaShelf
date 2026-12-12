@@ -62,10 +62,11 @@
 {% endfor %}
 
 {% if has_more %}
-<div hx-get="{{ base_url }}/movies/list?q={{ q | urlencode }}&flt={{ flt }}&sort={{ sort }}&page={{ page + 1 }}"
-     hx-trigger="intersect once root:#movie-list-pane"
-     hx-swap="outerHTML"
-     class="p-3 text-center text-xs opacity-60">
+<button type="button"
+        hx-get="{{ base_url }}/movies/list?q={{ q | urlencode }}&flt={{ flt }}&sort={{ sort }}&page={{ page + 1 }}"
+        hx-trigger="intersect once root:#movie-list-pane, click"
+        hx-swap="outerHTML"
+        class="block w-full cursor-pointer p-3 text-center text-xs opacity-60 hover:opacity-100">
   Loading more...
-</div>
+</button>
 {% endif %}

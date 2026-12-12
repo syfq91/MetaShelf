@@ -44,10 +44,11 @@
       <div class="p-4 text-xs opacity-60 text-center">No comics scanned yet.</div>
       {% endfor %}
 {% if has_more %}
-<div hx-get="{{ base_url }}/comics/list?q={{ q | urlencode }}&page={{ page + 1 }}"
-     hx-trigger="intersect once root:#comic-list-pane"
-     hx-swap="outerHTML"
-     class="p-3 text-center text-xs opacity-60">
+<button type="button"
+        hx-get="{{ base_url }}/comics/list?q={{ q | urlencode }}&page={{ page + 1 }}"
+        hx-trigger="intersect once root:#comic-list-pane, click"
+        hx-swap="outerHTML"
+        class="block w-full cursor-pointer p-3 text-center text-xs opacity-60 hover:opacity-100">
   Loading more...
-</div>
+</button>
 {% endif %}

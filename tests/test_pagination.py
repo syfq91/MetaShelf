@@ -48,10 +48,11 @@ async def test_index_pagination(
         assert f"{prefix} 050" in r.text
         assert f"{prefix} 051" not in r.text
         # Infinite-scroll sentinel pointing at the next page fragment. It must
-        # observe the scroll pane (root:), because `revealed` never fires for
-        # elements inside a nested overflow-y-auto container.
+        # observe the scroll pane (root:) because `revealed` never fires for
+        # elements inside a nested overflow-y-auto container, and it also
+        # responds to a click as a manual fallback.
         assert f"{route}/list?" in r.text
-        assert f'hx-trigger="intersect once root:#{pane}"' in r.text
+        assert f"intersect once root:#{pane}, click" in r.text
         assert 'hx-trigger="revealed"' not in r.text
 
         r2 = client.get(f"{route}/list?page=2")
