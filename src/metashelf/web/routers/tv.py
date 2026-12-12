@@ -24,7 +24,8 @@ from metashelf.providers.base import MissingApiKeyError, ProviderError, SearchQu
 from metashelf.providers.cache import ProviderResponseCache
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.scanner.parser import parse_show_folder_name
-from metashelf.services.settings_store import SETTING_LANGUAGE, SETTING_TMDB_KEY, get_setting_value
+from metashelf.services.library_prefs import get_library_prefs
+from metashelf.services.settings_store import SETTING_TMDB_KEY, get_setting_value
 from metashelf.services.tv_save import save_episode_to_disk, save_show_to_disk
 from metashelf.web.deps import DbSession
 from metashelf.web.routers._common import serve_artwork
@@ -426,7 +427,8 @@ async def tv_scrape_search(
     show = await session.get(Item, show_id)
     if show is None:
         raise HTTPException(status_code=404, detail="Show not found")
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
+    prefs = await get_library_prefs(session, show.library_id)
+    lang = prefs.language
     parsed_year = int(year.strip()) if year.strip().isdigit() else None
     candidates = []
     error: str | None = None
@@ -468,7 +470,8 @@ async def tv_scrape_apply(
     if show is None or show.kind != ItemKind.SHOW.value:
         raise HTTPException(status_code=404, detail="Show not found")
 
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
+    prefs = await get_library_prefs(session, show.library_id)
+    lang = prefs.language
     provider = await _get_tmdb_provider(request, session)
     fetched = await provider.fetch("show", provider_id, lang)
     assert isinstance(fetched, ShowMetadata)

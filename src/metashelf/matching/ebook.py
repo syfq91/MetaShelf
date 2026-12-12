@@ -13,6 +13,7 @@ from metashelf.providers.base import SearchQuery
 from metashelf.providers.googlebooks import GoogleBooksProvider
 from metashelf.providers.openlibrary import OpenLibraryProvider
 from metashelf.readers.opf_ebook import read_opf_file
+from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.opf_ebook import write_opf
@@ -29,6 +30,7 @@ async def auto_match_ebook_library(
 ) -> int:
     """Auto-match unmatched ebooks using ISBN-first search, then title+author."""
     root = Path(library.root_path).resolve()
+    prefs = await get_library_prefs(session, library.id)
     items = (
         await session.execute(
             select(Item).where(
@@ -50,6 +52,7 @@ async def auto_match_ebook_library(
             title=local_meta.title or item.title,
             author=local_meta.authors[0] if local_meta.authors else None,
             isbn=local_meta.isbn or None,
+            lang=prefs.language,
         )
 
         fetched: EbookMetadata | None = None
@@ -58,7 +61,7 @@ async def auto_match_ebook_library(
         ol_cands = await ol.search("ebook", query)
         if ol_cands:
             best = ol_cands[0]
-            raw = await ol.fetch("ebook", best.provider_id, local_meta.language or "en")
+            raw = await ol.fetch("ebook", best.provider_id, prefs.language)
             assert isinstance(raw, EbookMetadata)
             fetched = raw
             pids["openlibrary"] = raw.openlibrary_id or best.provider_id
@@ -69,7 +72,7 @@ async def auto_match_ebook_library(
             gb_cands = await gb.search("ebook", query)
             if gb_cands:
                 best = gb_cands[0]
-                raw = await gb.fetch("ebook", best.provider_id, local_meta.language or "en")
+                raw = await gb.fetch("ebook", best.provider_id, prefs.language)
                 assert isinstance(raw, EbookMetadata)
                 fetched = raw
                 pids["googlebooks"] = raw.googlebooks_id or best.provider_id

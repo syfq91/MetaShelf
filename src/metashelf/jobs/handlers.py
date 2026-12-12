@@ -39,12 +39,11 @@ from metashelf.scanner.ebook import scan_ebook_library
 from metashelf.scanner.movie import scan_movie_library
 from metashelf.scanner.music import scan_music_library
 from metashelf.scanner.tv import scan_tv_library
+from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
 from metashelf.services.settings_store import (
     SETTING_FANART_KEY,
     SETTING_GOOGLE_BOOKS_KEY,
-    SETTING_LANGUAGE,
-    SETTING_MOVIE_NAMING,
     SETTING_TMDB_KEY,
     get_setting_value,
 )
@@ -113,7 +112,7 @@ async def handle_fetch_show_episodes(
 
     api_key = await get_setting_value(session, SETTING_TMDB_KEY, settings.tmdb_api_key)
     fanart_key = await get_setting_value(session, SETTING_FANART_KEY, settings.fanart_api_key)
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
+    prefs = await get_library_prefs(session, lib.id)
     cache = ProviderResponseCache(session)
     provider = TMDBProvider(api_key=api_key, http_client=http_client, cache=cache)
 
@@ -122,7 +121,13 @@ async def handle_fetch_show_episodes(
     await session.commit()
 
     await fetch_all_episodes_for_show(
-        session, show_item, lib, provider, http_client, lang=lang, fanart_api_key=fanart_key
+        session,
+        show_item,
+        lib,
+        provider,
+        http_client,
+        lang=prefs.language,
+        fanart_api_key=fanart_key,
     )
     job.progress = 1
     await session.commit()
@@ -370,8 +375,7 @@ async def handle_auto_match(
         return
 
     api_key = await get_setting_value(session, SETTING_TMDB_KEY, settings.tmdb_api_key)
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
-    naming = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
+    prefs = await get_library_prefs(session, lib.id)
     cache = ProviderResponseCache(session)
     provider = TMDBProvider(api_key=api_key, http_client=http_client, cache=cache)
 
@@ -398,8 +402,8 @@ async def handle_auto_match(
             lib,
             provider,
             http_client,
-            lang=lang,
-            naming_scheme=naming,
+            lang=prefs.language,
+            naming_scheme=prefs.naming_scheme,
         )
         job.progress = idx
         await session.commit()

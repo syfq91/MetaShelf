@@ -230,21 +230,17 @@ async def save_library_prefs_form(
     library_id: int,
     naming_scheme: Annotated[str, Form()] = "file",
     language: Annotated[str, Form()] = "en-US",
-    max_posters: Annotated[int, Form(ge=1, le=50)] = 3,
-    max_fanart: Annotated[int, Form(ge=1, le=50)] = 3,
 ) -> HTMLResponse:
     """Save per-library preferences."""
     lib = await session.get(Library, library_id)
     if lib is None:
         return HTMLResponse("Library not found", status_code=status.HTTP_404_NOT_FOUND)
-    scheme: Literal["file", "movie_nfo"] = (
-        "movie_nfo" if naming_scheme == "movie_nfo" else "file"
+    scheme: Literal["file", "folder"] = (
+        "folder" if naming_scheme in {"folder", "movie_nfo"} else "file"
     )
     prefs = LibraryPreferences(
         naming_scheme=scheme,
         language=language.strip() or "en-US",
-        max_posters=max_posters,
-        max_fanart=max_fanart,
     )
     await set_library_prefs(session, library_id, prefs)
     return render_template(

@@ -3,10 +3,12 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from metashelf.config import Settings
-from metashelf.db.models import Library
+from metashelf.db.models import Item, Library
 from metashelf.main import create_app
+from metashelf.scanner.movie import scan_movie_library
 from metashelf.services.library_prefs import (
     LibraryPreferences,
     get_library_prefs,
@@ -38,25 +40,16 @@ async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
             defaults = await get_library_prefs(session, lib_id)
             assert defaults.naming_scheme == "file"
             assert defaults.language == "en-US"
-            assert defaults.max_posters == 3
-            assert defaults.max_fanart == 3
 
             # Direct update
             await set_library_prefs(
                 session,
                 lib_id,
-                LibraryPreferences(
-                    naming_scheme="movie_nfo",
-                    language="ja-JP",
-                    max_posters=5,
-                    max_fanart=2,
-                ),
+                LibraryPreferences(naming_scheme="folder", language="ja-JP"),
             )
             loaded = await get_library_prefs(session, lib_id)
-            assert loaded.naming_scheme == "movie_nfo"
+            assert loaded.naming_scheme == "folder"
             assert loaded.language == "ja-JP"
-            assert loaded.max_posters == 5
-            assert loaded.max_fanart == 2
 
         # GET form
         r_get = client.get(f"/settings/libraries/{lib_id}/prefs")
@@ -70,8 +63,6 @@ async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
             data={
                 "naming_scheme": "file",
                 "language": "de-DE",
-                "max_posters": "8",
-                "max_fanart": "4",
             },
         )
         assert r_post.status_code == 200
@@ -82,5 +73,30 @@ async def test_library_prefs_service_and_routes(tmp_path: Path) -> None:
             after = await get_library_prefs(session, lib_id)
             assert after.naming_scheme == "file"
             assert after.language == "de-DE"
-            assert after.max_posters == 8
-            assert after.max_fanart == 4
+
+
+async def test_library_naming_scheme_drives_movie_save(tmp_path: Path) -> None:
+    media_root = tmp_path / "movies"
+    movie_dir = media_root / "Inception (2010)"
+    movie_dir.mkdir(parents=True)
+    (movie_dir / "Inception (2010).mkv").write_bytes(b"video")
+    app = create_app(settings=Settings(config_dir=tmp_path / "config", media_roots=str(media_root)))
+
+    with TestClient(app) as client:
+        async with app.state.session_factory() as session:
+            lib = Library(name="Movies", type="movie", root_path=str(media_root))
+            session.add(lib)
+            await session.commit()
+            await scan_movie_library(session, lib)
+            item = await session.scalar(select(Item))
+            assert item is not None
+            item_id = item.id
+            await set_library_prefs(
+                session, lib.id, LibraryPreferences(naming_scheme="folder")
+            )
+
+        response = client.post(f"/movies/{item_id}/save")
+
+        assert response.status_code == 200
+        assert (movie_dir / "movie.nfo").is_file()
+        assert not (movie_dir / "Inception (2010).nfo").exists()

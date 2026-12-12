@@ -27,18 +27,14 @@ from metashelf.scanner.movie import find_movie_nfo
 from metashelf.scanner.parser import parse_movie_filename
 from metashelf.services.batch import execute_batch_action
 from metashelf.services.grouping import group_items_by_folder
+from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.movie_save import (
     resolve_movie_artwork_target,
     revert_movie_from_disk,
     save_movie_to_disk,
 )
 from metashelf.services.paths import resolve_within_root
-from metashelf.services.settings_store import (
-    SETTING_LANGUAGE,
-    SETTING_MOVIE_NAMING,
-    SETTING_TMDB_KEY,
-    get_setting_value,
-)
+from metashelf.services.settings_store import SETTING_TMDB_KEY, get_setting_value
 from metashelf.web.deps import DbSession
 from metashelf.web.routers._common import serve_artwork
 from metashelf.web.routers._common import split_csv as _split_csv
@@ -191,17 +187,13 @@ async def movies_batch_action(
 ) -> HTMLResponse:
     """Preview or execute a batch action over selected movie items."""
     is_dry_run = dry_run.lower() in {"true", "1", "yes", "on"}
-    naming_scheme = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
     tmdb_key = await get_setting_value(session, SETTING_TMDB_KEY, "")
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
     result = await execute_batch_action(
         session,
         item_ids=item_ids or [],
         action=action,
         dry_run=is_dry_run,
-        naming_scheme=naming_scheme,
         tmdb_api_key=tmdb_key,
-        lang=lang,
     )
     return render_template(
         request,
@@ -332,8 +324,8 @@ async def movie_save(
     if library is None:
         raise HTTPException(status_code=404, detail="Library not found")
 
-    naming = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
-    await save_movie_to_disk(session, item, library, naming_scheme=naming)
+    prefs = await get_library_prefs(session, library.id)
+    await save_movie_to_disk(session, item, library, naming_scheme=prefs.naming_scheme)
     ctx = await _detail_context(session, item, tab="info", toast="Saved NFO sidecar to disk.")
     return render_template(request, "movies/_detail.html", ctx)
 
@@ -421,7 +413,8 @@ async def scrape_search(
     if item is None:
         raise HTTPException(status_code=404, detail="Movie not found")
 
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
+    prefs = await get_library_prefs(session, item.library_id)
+    lang = prefs.language
     parsed_year = int(year.strip()) if year.strip().isdigit() else None
     candidates = []
     error: str | None = None
@@ -461,7 +454,8 @@ async def scrape_preview(
     item = await session.get(Item, item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Movie not found")
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
+    prefs = await get_library_prefs(session, item.library_id)
+    lang = prefs.language
 
     try:
         provider = await _get_tmdb_provider(request, session)
@@ -516,8 +510,9 @@ async def scrape_apply(
         raise HTTPException(status_code=404, detail="Library not found")
 
     selected_fields = set(fields or [])
-    lang = await get_setting_value(session, SETTING_LANGUAGE, "en-US")
-    naming = await get_setting_value(session, SETTING_MOVIE_NAMING, "file")
+    prefs = await get_library_prefs(session, library.id)
+    lang = prefs.language
+    naming = prefs.naming_scheme
 
     provider = await _get_tmdb_provider(request, session)
     fetched = await provider.fetch("movie", provider_id, lang)

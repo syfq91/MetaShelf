@@ -17,11 +17,22 @@ from metashelf.providers.base import MissingApiKeyError
 from metashelf.providers.tmdb import TMDBProvider
 from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 from metashelf.scanner.movie import find_movie_nfo
+from metashelf.services.library_prefs import LibraryPreferences, get_library_prefs
 from metashelf.services.movie_save import resolve_movie_nfo_target, save_movie_to_disk
 from metashelf.services.paths import resolve_within_root
 from metashelf.writers.kodi_nfo_movie import render_movie_nfo
 
 logger = logging.getLogger(__name__)
+
+
+async def _library_prefs(
+    session: AsyncSession,
+    library_id: int,
+    cache: dict[int, LibraryPreferences],
+) -> LibraryPreferences:
+    if library_id not in cache:
+        cache[library_id] = await get_library_prefs(session, library_id)
+    return cache[library_id]
 
 
 @dataclass
@@ -100,7 +111,7 @@ async def preview_batch_diff(
     session: AsyncSession,
     item_ids: list[int],
     action: str = "save",
-    naming_scheme: str = "file",
+    naming_scheme: str | None = None,
 ) -> BatchResult:
     """Compute a dry-run diff preview for the selected items without modifying disk or DB."""
     result = BatchResult(action=action, dry_run=True)
@@ -116,6 +127,7 @@ async def preview_batch_diff(
         libs = list((await session.scalars(select(Library).where(Library.id.in_(lib_ids)))).all())
         libs_by_id = {lib.id: lib for lib in libs}
 
+    prefs_cache: dict[int, LibraryPreferences] = {}
     for item in items:
         lib = libs_by_id.get(item.library_id)
         if lib is None:
@@ -123,7 +135,12 @@ async def preview_batch_diff(
             continue
         if action == "save":
             try:
-                preview = _compute_movie_nfo_diff(item, lib, naming_scheme=naming_scheme)
+                prefs = await _library_prefs(session, lib.id, prefs_cache)
+                preview = _compute_movie_nfo_diff(
+                    item,
+                    lib,
+                    naming_scheme=naming_scheme or prefs.naming_scheme,
+                )
                 result.previews.append(preview)
             except Exception as exc:  # noqa: BLE001 - per-item preview failure, surfaced in result
                 logger.warning("Batch preview failed for item %s: %s", item.id, exc, exc_info=True)
@@ -155,9 +172,9 @@ async def execute_batch_action(
     item_ids: list[int],
     action: str,
     dry_run: bool = True,
-    naming_scheme: str = "file",
+    naming_scheme: str | None = None,
     tmdb_api_key: str = "",
-    lang: str = "en-US",
+    lang: str | None = None,
     http_client: httpx.AsyncClient | None = None,
 ) -> BatchResult:
     """Preview or execute a batch action (`save` or `auto_match`) over selected movie items."""
@@ -179,6 +196,7 @@ async def execute_batch_action(
         libs = list((await session.scalars(select(Library).where(Library.id.in_(lib_ids)))).all())
         libs_by_id = {lib.id: lib for lib in libs}
 
+    prefs_cache: dict[int, LibraryPreferences] = {}
     if action == "save":
         for item in items:
             lib = libs_by_id.get(item.library_id)
@@ -186,7 +204,13 @@ async def execute_batch_action(
                 result.errors.append(f"Item {item.id}: missing library")
                 continue
             try:
-                target = await save_movie_to_disk(session, item, lib, naming_scheme=naming_scheme)
+                prefs = await _library_prefs(session, lib.id, prefs_cache)
+                target = await save_movie_to_disk(
+                    session,
+                    item,
+                    lib,
+                    naming_scheme=naming_scheme or prefs.naming_scheme,
+                )
                 result.applied_count += 1
                 result.previews.append(
                     BatchItemPreview(
@@ -215,14 +239,15 @@ async def execute_batch_action(
                     result.errors.append(f"Item {item.id}: missing library")
                     continue
                 try:
+                    prefs = await _library_prefs(session, lib.id, prefs_cache)
                     matched = await auto_match_movie_item(
                         session,
                         item,
                         lib,
                         provider,
                         client,
-                        lang=lang,
-                        naming_scheme=naming_scheme,
+                        lang=lang or prefs.language,
+                        naming_scheme=naming_scheme or prefs.naming_scheme,
                     )
                     if matched:
                         result.applied_count += 1
