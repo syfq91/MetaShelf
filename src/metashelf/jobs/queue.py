@@ -11,6 +11,7 @@ from typing import Any, cast
 import httpx
 from sqlalchemy import select, update
 from sqlalchemy.engine import CursorResult
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from metashelf.config import Settings
@@ -47,6 +48,24 @@ async def enqueue_job(
     await session.commit()
     await session.refresh(job)
     return job
+
+
+async def enqueue_scan_library_job(session: AsyncSession, library_id: int) -> Job | None:
+    """Enqueue a scan unless an active one exists for this library.
+
+    The partial unique index ``uq_job_active_scan_library`` makes this atomic
+    across concurrent schedulers/watchers: the loser gets an IntegrityError and
+    no duplicate job is created.
+    """
+    try:
+        return await enqueue_job(
+            session,
+            JobType.SCAN_LIBRARY,
+            {"library_id": library_id},
+        )
+    except IntegrityError:
+        await session.rollback()
+        return None
 
 
 class JobWorker:

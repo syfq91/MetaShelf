@@ -1,5 +1,6 @@
 """Tests for scheduled library rescans and optional filesystem watcher."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -84,5 +85,35 @@ async def test_scheduler_tick_enqueues_due_libraries_without_duplicates(tmp_path
 
         enqueued_3 = await scheduler.tick(now=now)
         assert enqueued_3 == [due_id]
+    finally:
+        await engine.dispose()
+
+
+async def test_concurrent_scheduler_ticks_enqueue_a_single_job(tmp_path: Path) -> None:
+    library_root = tmp_path / "movies"
+    library_root.mkdir()
+    database_url = f"sqlite+aiosqlite:///{tmp_path / 'concurrent.sqlite'}"
+    run_migrations(database_url)
+    engine = create_async_engine_with_wal(database_url)
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session:
+            session.add(
+                Library(
+                    name="Due",
+                    type="movie",
+                    root_path=str(library_root),
+                    enabled=True,
+                    scan_cron="*/5 * * * *",
+                )
+            )
+            await session.commit()
+
+        scheduler = LibraryScheduler(session_factory)
+        await asyncio.gather(*(scheduler.tick(now=datetime.now(UTC)) for _ in range(5)))
+
+        async with session_factory() as session:
+            jobs = list((await session.scalars(select(Job))).all())
+        assert len(jobs) == 1
     finally:
         await engine.dispose()

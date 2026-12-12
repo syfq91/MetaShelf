@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -122,7 +123,16 @@ class Artwork(Base):
 
 class Job(Base):
     __tablename__ = "job"
-    __table_args__ = (Index("ix_job_status_created", "status", "created_at"),)
+    __table_args__ = (
+        Index("ix_job_status_created", "status", "created_at"),
+        Index(
+            "uq_job_active_scan_library",
+            "type",
+            text("json_extract(payload_json, '$.library_id')"),
+            unique=True,
+            sqlite_where=text("type = 'scan_library' AND status IN ('pending', 'running')"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     type: Mapped[str] = mapped_column(String(64), nullable=False)

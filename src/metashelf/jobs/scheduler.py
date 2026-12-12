@@ -15,7 +15,7 @@ from watchfiles import awatch
 
 from metashelf.db.models import Job, Library
 from metashelf.domain.models import JobStatus, JobType
-from metashelf.jobs.queue import enqueue_job
+from metashelf.jobs.queue import enqueue_scan_library_job
 
 logger = logging.getLogger(__name__)
 
@@ -142,8 +142,9 @@ class LibraryScheduler:
                     continue
                 last_run = await _last_scan_time(session, lib.id)
                 if last_run is None or (current - last_run).total_seconds() >= interval:
-                    await enqueue_job(session, JobType.SCAN_LIBRARY, {"library_id": lib.id})
-                    enqueued_ids.append(lib.id)
+                    job = await enqueue_scan_library_job(session, lib.id)
+                    if job is not None:
+                        enqueued_ids.append(lib.id)
         return enqueued_ids
 
     async def start(self) -> None:
@@ -227,10 +228,8 @@ class LibraryWatcher:
                         for lib_id, root_path in roots:
                             if any(
                                 cp == root_path or root_path in cp.parents for cp in changed_paths
-                            ) and not await _has_active_scan_job(session, lib_id):
-                                await enqueue_job(
-                                    session, JobType.SCAN_LIBRARY, {"library_id": lib_id}
-                                )
+                            ):
+                                await enqueue_scan_library_job(session, lib_id)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
