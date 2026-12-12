@@ -6,7 +6,7 @@
   <title>{% block title %}MetaShelf{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ base_url }}/static/favicon.svg" />
   <link rel="stylesheet" href="{{ base_url }}/static/app.css" />
-  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <script src="{{ base_url }}/static/htmx.min.js" defer></script>
   <script>
     (function() {
       const saved = localStorage.getItem("metashelf-theme") || "dark";
