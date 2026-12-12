@@ -3,13 +3,15 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from metashelf.config import Settings
 from metashelf.db.models import Job, Library
+from metashelf.db.session import (
+    create_async_engine_with_wal,
+    create_session_factory,
+    run_migrations,
+)
 from metashelf.jobs.scheduler import LibraryScheduler, parse_cron_interval_seconds
-from metashelf.main import create_app
 
 
 def test_parse_cron_interval_seconds() -> None:
@@ -29,11 +31,12 @@ async def test_scheduler_tick_enqueues_due_libraries_without_duplicates(tmp_path
     root1.mkdir()
     root2.mkdir()
     root3.mkdir()
-    app_settings = Settings(config_dir=tmp_path / "config", media_roots=str(tmp_path))
-    app = create_app(settings=app_settings)
-
-    with TestClient(app):
-        async with app.state.session_factory() as session:
+    database_url = f"sqlite+aiosqlite:///{tmp_path / 'scheduler.sqlite'}"
+    run_migrations(database_url)
+    engine = create_async_engine_with_wal(database_url)
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session:
             lib_due = Library(
                 name="Due",
                 type="movie",
@@ -59,7 +62,7 @@ async def test_scheduler_tick_enqueues_due_libraries_without_duplicates(tmp_path
             await session.commit()
             due_id = lib_due.id
 
-        scheduler = LibraryScheduler(app.state.session_factory)
+        scheduler = LibraryScheduler(session_factory)
         now = datetime.now(UTC)
 
         # First tick enqueues due library
@@ -71,7 +74,7 @@ async def test_scheduler_tick_enqueues_due_libraries_without_duplicates(tmp_path
         assert enqueued_2 == []
 
         # Mark job done in the past -> next tick after interval enqueues again
-        async with app.state.session_factory() as session:
+        async with session_factory() as session:
             jobs = list((await session.scalars(select(Job))).all())
             assert len(jobs) == 1
             jobs[0].status = "done"
@@ -81,3 +84,5 @@ async def test_scheduler_tick_enqueues_due_libraries_without_duplicates(tmp_path
 
         enqueued_3 = await scheduler.tick(now=now)
         assert enqueued_3 == [due_id]
+    finally:
+        await engine.dispose()
