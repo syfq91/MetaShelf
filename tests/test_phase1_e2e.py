@@ -18,7 +18,6 @@ from metashelf.readers.kodi_nfo_movie import read_movie_nfo
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (100, 150), color=(30, 60, 90)).save(buf, format="JPEG")
@@ -53,9 +52,7 @@ async def test_phase1_20_movies_scan_automatch_edit_save(tmp_path: Path) -> None
         return_value=httpx.Response(200, text=images_json)
     )
     respx.get(url__startswith="https://image.tmdb.org/t/p/original/").mock(
-        return_value=httpx.Response(
-            200, content=img_bytes, headers={"content-type": "image/jpeg"}
-        )
+        return_value=httpx.Response(200, content=img_bytes, headers={"content-type": "image/jpeg"})
     )
 
     app_settings = Settings(
@@ -66,7 +63,6 @@ async def test_phase1_20_movies_scan_automatch_edit_save(tmp_path: Path) -> None
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # 1. Add library via Settings
         r_lib = client.post(
             "/settings/libraries",

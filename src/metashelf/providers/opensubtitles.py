@@ -96,9 +96,7 @@ class OpenSubtitlesProvider:
             if self._token:
                 return self._token
             if not self._username or not self._password:
-                raise ProviderError(
-                    "OpenSubtitles username and password are required to download."
-                )
+                raise ProviderError("OpenSubtitles username and password are required to download.")
             await self._limiter.acquire()
             resp = await self._http.post(
                 f"{OS_API_BASE}/login",
@@ -177,9 +175,7 @@ class OpenSubtitlesProvider:
 
         # 1. File hash first
         if query.movie_hash:
-            cands = await self._search_params(
-                {"moviehash": query.movie_hash, "languages": langs}
-            )
+            cands = await self._search_params({"moviehash": query.movie_hash, "languages": langs})
             if cands:
                 return cands
 

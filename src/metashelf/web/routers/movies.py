@@ -1,4 +1,5 @@
 """Movies library view, detail editor, artwork serving, and scrape modal routes."""
+
 import json
 import logging
 from pathlib import Path
@@ -85,8 +86,10 @@ async def _load_artwork_map(
     if not item_ids:
         return {}
     rows = (
-        await session.execute(select(Artwork).where(Artwork.item_id.in_(item_ids)))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id.in_(item_ids))))
+        .scalars()
+        .all()
+    )
     result: dict[int, dict[str, Artwork]] = {}
     for art in rows:
         result.setdefault(art.item_id, {})[art.type] = art
@@ -101,8 +104,8 @@ async def _detail_context(
 ) -> dict[str, Any]:
     library = await session.get(Library, item.library_id)
     artworks = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == item.id))).scalars().all()
+    )
     art_map = {a.type: a for a in artworks}
     meta = MovieMetadata.model_validate_json(item.metadata_json or "{}")
     parsed = parse_movie_filename(item.rel_path)

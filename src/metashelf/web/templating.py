@@ -19,9 +19,7 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 async def get_nav_context(session: AsyncSession) -> dict[str, Any]:
     """Fetch sidebar item counts and active job count."""
-    rows = (
-        await session.execute(select(Item.kind, func.count(Item.id)).group_by(Item.kind))
-    ).all()
+    rows = (await session.execute(select(Item.kind, func.count(Item.id)).group_by(Item.kind))).all()
     nav_counts = {kind: count for kind, count in rows}
     active_jobs = (
         await session.execute(

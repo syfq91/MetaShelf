@@ -43,22 +43,30 @@ async def _load_show_tree(
 ) -> list[dict[str, Any]]:
     """Build Show -> Season -> Episode tree structure for the detail pane."""
     seasons = (
-        await session.execute(
-            select(Item)
-            .where(Item.parent_id == show_item.id, Item.kind == ItemKind.SEASON.value)
-            .order_by(Item.rel_path)
+        (
+            await session.execute(
+                select(Item)
+                .where(Item.parent_id == show_item.id, Item.kind == ItemKind.SEASON.value)
+                .order_by(Item.rel_path)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     tree: list[dict[str, Any]] = []
     for s in seasons:
         eps = (
-            await session.execute(
-                select(Item)
-                .where(Item.parent_id == s.id, Item.kind == ItemKind.EPISODE.value)
-                .order_by(Item.rel_path)
+            (
+                await session.execute(
+                    select(Item)
+                    .where(Item.parent_id == s.id, Item.kind == ItemKind.EPISODE.value)
+                    .order_by(Item.rel_path)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         tree.append({"season": s, "episodes": list(eps)})
     return tree
 
@@ -87,8 +95,8 @@ async def _tv_detail_context(
     show_item = await _resolve_show_for_item(session, item)
     tree = await _load_show_tree(session, show_item)
     arts = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == item.id))).scalars().all()
+    )
     art_map = {a.type: a for a in arts}
 
     show_meta: ShowMetadata | None = None
@@ -134,7 +142,9 @@ async def _load_shows_with_trees(
                 .where(Item.parent_id.in_(show_ids), Item.kind == ItemKind.SEASON.value)
                 .order_by(Item.rel_path)
             )
-        ).scalars().all()
+        )
+        .scalars()
+        .all()
     )
 
     season_ids = [se.id for se in seasons]
@@ -147,7 +157,9 @@ async def _load_shows_with_trees(
                     .where(Item.parent_id.in_(season_ids), Item.kind == ItemKind.EPISODE.value)
                     .order_by(Item.rel_path)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         )
 
     eps_by_season: dict[int, list[dict[str, Any]]] = {}

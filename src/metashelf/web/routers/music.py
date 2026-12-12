@@ -49,21 +49,29 @@ async def _resolve_artist_for_item(session: AsyncSession, item: Item) -> Item:
 
 async def _load_music_tree(session: AsyncSession, artist_item: Item) -> list[dict[str, Any]]:
     albums = (
-        await session.execute(
-            select(Item)
-            .where(Item.parent_id == artist_item.id, Item.kind == ItemKind.ALBUM.value)
-            .order_by(Item.year.asc().nullslast(), Item.title.asc())
+        (
+            await session.execute(
+                select(Item)
+                .where(Item.parent_id == artist_item.id, Item.kind == ItemKind.ALBUM.value)
+                .order_by(Item.year.asc().nullslast(), Item.title.asc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     tree: list[dict[str, Any]] = []
     for alb in albums:
         tracks = (
-            await session.execute(
-                select(Item)
-                .where(Item.parent_id == alb.id, Item.kind == ItemKind.TRACK.value)
-                .order_by(Item.rel_path)
+            (
+                await session.execute(
+                    select(Item)
+                    .where(Item.parent_id == alb.id, Item.kind == ItemKind.TRACK.value)
+                    .order_by(Item.rel_path)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         tree.append({"album": alb, "tracks": list(tracks)})
     return tree
 
@@ -76,8 +84,8 @@ async def _music_detail_context(
     artist_item = await _resolve_artist_for_item(session, item)
     tree = await _load_music_tree(session, artist_item)
     arts = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == item.id))).scalars().all()
+    )
     art_map = {a.type: a for a in arts}
 
     artist_meta: ArtistMetadata | None = None
@@ -129,7 +137,9 @@ async def _load_artists_with_trees(
                 .where(Item.parent_id.in_(artist_ids), Item.kind == ItemKind.ALBUM.value)
                 .order_by(Item.year.asc().nullslast(), Item.title.asc())
             )
-        ).scalars().all()
+        )
+        .scalars()
+        .all()
     )
 
     album_ids = [alb.id for alb in albums]
@@ -142,7 +152,9 @@ async def _load_artists_with_trees(
                     .where(Item.parent_id.in_(album_ids), Item.kind == ItemKind.TRACK.value)
                     .order_by(Item.rel_path)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         )
 
     tracks_by_album: dict[int, list[dict[str, Any]]] = {}

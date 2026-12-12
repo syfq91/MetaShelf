@@ -72,9 +72,7 @@ async def test_scan_comic_library_embedded_and_sidecar_priority(tmp_path: Path) 
             stats = await scan_comic_library(session, lib)
             assert stats.added == 2
 
-            items = (
-                await session.execute(select(Item).order_by(Item.rel_path))
-            ).scalars().all()
+            items = (await session.execute(select(Item).order_by(Item.rel_path))).scalars().all()
             assert len(items) == 2
 
             m1 = ComicMetadata.model_validate_json(items[0].metadata_json)

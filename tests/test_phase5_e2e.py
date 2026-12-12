@@ -20,7 +20,6 @@ from metashelf.readers.comicinfo_xml import read_comicinfo_file
 CV_FIX = Path(__file__).parent / "fixtures" / "comicvine"
 
 
-
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (180, 260), color=(40, 40, 40)).save(buf, format="JPEG")
@@ -96,7 +95,6 @@ async def test_phase5_cbz_series_matched_to_comicvine_leaves_archives_untouched(
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         r_lib = client.post(
             "/settings/libraries",
             data={"name": "Comics", "lib_type": "comic", "root_path": str(comic_root)},

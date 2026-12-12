@@ -1,4 +1,5 @@
 """Ebook ISBN-first matching and sidecar writing."""
+
 import json
 import logging
 from pathlib import Path
@@ -32,14 +33,18 @@ async def auto_match_ebook_library(
     root = Path(library.root_path).resolve()
     prefs = await get_library_prefs(session, library.id)
     items = (
-        await session.execute(
-            select(Item).where(
-                Item.library_id == library.id,
-                Item.kind == ItemKind.EBOOK.value,
-                Item.state == ItemState.UNMATCHED.value,
+        (
+            await session.execute(
+                select(Item).where(
+                    Item.library_id == library.id,
+                    Item.kind == ItemKind.EBOOK.value,
+                    Item.state == ItemState.UNMATCHED.value,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     matched_count = 0
     for item in items:
@@ -102,7 +107,8 @@ async def auto_match_ebook_library(
                 unknown = read_opf_file(opf_path).unknown_elements
             except Exception:
                 logger.warning(
-                    'Failed to read existing OPF; unknown elements not preserved', exc_info=True,
+                    "Failed to read existing OPF; unknown elements not preserved",
+                    exc_info=True,
                 )
                 unknown = None
 

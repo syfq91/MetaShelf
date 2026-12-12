@@ -80,9 +80,7 @@ async def test_download_artwork_follows_validated_redirect(tmp_path: Path) -> No
     final = "https://cdn.example.com/poster.jpg"
     respx.get(start).mock(return_value=httpx.Response(302, headers={"location": final}))
     respx.get(final).mock(
-        return_value=httpx.Response(
-            200, content=img_bytes, headers={"content-type": "image/jpeg"}
-        )
+        return_value=httpx.Response(200, content=img_bytes, headers={"content-type": "image/jpeg"})
     )
     target = tmp_path / "poster.jpg"
     async with httpx.AsyncClient() as client:

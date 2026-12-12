@@ -19,7 +19,6 @@ from metashelf.readers.kodi_nfo_tv import read_episode_nfo, read_tvshow_nfo
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (160, 90), color=(40, 80, 120)).save(buf, format="JPEG")
@@ -106,7 +105,6 @@ async def test_phase2_show_match_generates_all_episode_nfos_and_thumbs(tmp_path:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # 1. Create TV library and scan
         r_lib = client.post(
             "/settings/libraries",
@@ -120,9 +118,7 @@ async def test_phase2_show_match_generates_all_episode_nfos_and_thumbs(tmp_path:
         await app.state.job_worker.run_one_pending()
 
         async with app.state.session_factory() as session:
-            show = (
-                await session.execute(select(Item).where(Item.kind == "show"))
-            ).scalar_one()
+            show = (await session.execute(select(Item).where(Item.kind == "show"))).scalar_one()
             show_id = show.id
 
         # 2. Match once at show level via scrape/apply

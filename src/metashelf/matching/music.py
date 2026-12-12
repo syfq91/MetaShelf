@@ -1,4 +1,5 @@
 """Music artist and album release disambiguation and auto-matching."""
+
 import json
 import logging
 import re
@@ -26,6 +27,8 @@ from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_music import write_album_nfo, write_artist_nfo
 
 logger = logging.getLogger(__name__)
+
+
 def _norm(s: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9\s]", " ", s.lower()).split())
 
@@ -74,10 +77,7 @@ def score_album_release(
             sorted(candidate_tracks, key=lambda t: (t.disc, t.position)),
             strict=False,
         )
-        sims = [
-            SequenceMatcher(None, _norm(lt.title), _norm(ct.title)).ratio()
-            for lt, ct in pairs
-        ]
+        sims = [SequenceMatcher(None, _norm(lt.title), _norm(ct.title)).ratio() for lt, ct in pairs]
         track_title_score = sum(sims) / len(sims) if sims else 0.5
     else:
         track_title_score = 0.5
@@ -129,13 +129,17 @@ async def auto_match_music_library(
     matched_count = 0
 
     artists = (
-        await session.execute(
-            select(Item).where(
-                Item.library_id == library.id,
-                Item.kind == ItemKind.ARTIST.value,
+        (
+            await session.execute(
+                select(Item).where(
+                    Item.library_id == library.id,
+                    Item.kind == ItemKind.ARTIST.value,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     for artist_item in artists:
         a_pids: dict[str, str] = json.loads(artist_item.provider_ids_json or "{}")
@@ -156,13 +160,17 @@ async def auto_match_music_library(
                 matched_count += 1
 
     albums = (
-        await session.execute(
-            select(Item).where(
-                Item.library_id == library.id,
-                Item.kind == ItemKind.ALBUM.value,
+        (
+            await session.execute(
+                select(Item).where(
+                    Item.library_id == library.id,
+                    Item.kind == ItemKind.ALBUM.value,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     for alb_item in albums:
         alb_pids: dict[str, str] = json.loads(alb_item.provider_ids_json or "{}")

@@ -81,8 +81,8 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
         return stats
 
     existing_rows = (
-        await session.execute(select(Item).where(Item.library_id == library.id))
-    ).scalars().all()
+        (await session.execute(select(Item).where(Item.library_id == library.id))).scalars().all()
+    )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
     cbz_files = sorted(
@@ -130,7 +130,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                 if meta.summary or meta.publisher or meta.writers:
                     state = ItemState.MATCHED.value
             except Exception:
-                logger.warning('Failed to parse existing comic sidecar', exc_info=True)
+                logger.warning("Failed to parse existing comic sidecar", exc_info=True)
                 state = ItemState.ERROR.value
         else:
             try:
@@ -142,7 +142,7 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
                     if not meta.number:
                         meta.number = parsed.number
             except Exception:
-                logger.warning('Failed to parse existing comic sidecar', exc_info=True)
+                logger.warning("Failed to parse existing comic sidecar", exc_info=True)
                 pass
 
         # Archive-derived page data fills gaps ComicInfo didn't provide

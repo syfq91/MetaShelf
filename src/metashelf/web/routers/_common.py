@@ -27,8 +27,8 @@ async def detail_context[MetaT: BaseModel](
 ) -> dict[str, Any]:
     """Template context for a media detail pane: item, parsed metadata, artwork map."""
     arts = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == item.id))).scalars().all()
+    )
     art_map = {a.type: a for a in arts}
     meta = meta_type.model_validate_json(item.metadata_json or "{}")
     return {

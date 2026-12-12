@@ -86,16 +86,20 @@ async def test_scan_music_library_with_mutagen_tags(tmp_path: Path) -> None:
             assert stats.added == 3
 
             artists = (
-                await session.execute(select(Item).where(Item.kind == "artist"))
-            ).scalars().all()
+                (await session.execute(select(Item).where(Item.kind == "artist"))).scalars().all()
+            )
             assert len(artists) == 1
             assert artists[0].title == "Daft Punk"
 
             albums = (
-                await session.execute(
-                    select(Item).where(Item.kind == "album").order_by(Item.rel_path)
+                (
+                    await session.execute(
+                        select(Item).where(Item.kind == "album").order_by(Item.rel_path)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert len(albums) == 2
             assert albums[0].title == "Discovery"
             assert albums[0].year == 2001
@@ -103,18 +107,22 @@ async def test_scan_music_library_with_mutagen_tags(tmp_path: Path) -> None:
             assert all(a.parent_id == artists[0].id for a in albums)
 
             tracks = (
-                await session.execute(
-                    select(Item).where(Item.kind == "track").order_by(Item.rel_path)
+                (
+                    await session.execute(
+                        select(Item).where(Item.kind == "track").order_by(Item.rel_path)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert len(tracks) == 3
             assert tracks[0].title == "One More Time"
 
             arts = (
-                await session.execute(
-                    select(Artwork).where(Artwork.item_id == albums[0].id)
-                )
-            ).scalars().all()
+                (await session.execute(select(Artwork).where(Artwork.item_id == albums[0].id)))
+                .scalars()
+                .all()
+            )
             assert len(arts) == 1
             assert arts[0].type == "cover"
 

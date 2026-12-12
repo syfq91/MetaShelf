@@ -1,4 +1,5 @@
 """Comics library view (series-grouped list), detail editor, and ComicInfo.xml saving."""
+
 import json
 import logging
 from pathlib import Path
@@ -45,9 +46,7 @@ async def comics_index(
         (await session.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
     )
     items = list(
-        (await session.execute(stmt.order_by(Item.rel_path.asc()).limit(PAGE_SIZE)))
-        .scalars()
-        .all()
+        (await session.execute(stmt.order_by(Item.rel_path.asc()).limit(PAGE_SIZE))).scalars().all()
     )
     series_groups = group_by_folder(items, ComicMetadata)
 
@@ -225,7 +224,8 @@ async def comic_save(
             unknown = read_comicinfo_file(xml_path).unknown_elements
         except Exception:
             logger.warning(
-                "Failed to read existing ComicInfo.xml", exc_info=True,
+                "Failed to read existing ComicInfo.xml",
+                exc_info=True,
             )
             unknown = None
 

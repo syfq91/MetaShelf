@@ -71,9 +71,6 @@ class ParsedEpisodeNfo:
     unknown_elements: list[list[etree._Element]]
 
 
-
-
-
 def _read_ratings(root: etree._Element) -> tuple[float | None, int | None]:
     ratings_el = root.find("ratings")
     if ratings_el is not None:
@@ -141,11 +138,7 @@ def read_tvshow_nfo(path: Path) -> ParsedTvShowNfo:
     meta.tags = [_text(el) for el in root.findall("tag") if _text(el)]
     meta.actors = _read_actors(root)
 
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_TVSHOW_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_TVSHOW_TAGS]
     return ParsedTvShowNfo(metadata=meta, unknown_elements=unknown)
 
 
@@ -177,11 +170,7 @@ def _parse_single_episodedetails(
     ep.writers = [_text(el) for el in root.findall("credits") if _text(el)]
     ep.actors = _read_actors(root)
 
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_EPISODE_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_EPISODE_TAGS]
     return ep, unknown
 
 

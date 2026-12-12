@@ -1,4 +1,5 @@
 """Comic series-to-volume and issue auto-matching via Comic Vine."""
+
 import asyncio
 import json
 import logging
@@ -42,6 +43,7 @@ def _pick_volume(candidates: list[Candidate], probe: ComicMetadata) -> Candidate
     Publisher and format matches score positively; a start year far from
     the local year penalizes slightly. Ties keep Comic Vine's ranking.
     """
+
     def score(cand: Candidate) -> float:
         value = 0.0
         if probe.publisher and cand.extra.get("publisher", "").lower() == probe.publisher.lower():
@@ -63,6 +65,7 @@ def _rank_issue_candidates(
     local_meta: ComicMetadata,
 ) -> list[VolumeIssueSummary]:
     """Rank same-numbered issues by cover-date proximity to the local date."""
+
     def key(iss: VolumeIssueSummary) -> int:
         m = _COVER_DATE_RE.search(iss.cover_date or "")
         if not m:
@@ -113,16 +116,20 @@ async def auto_match_comic_library(
     """Auto-match unmatched CBZ comics by series volume and issue number."""
     root = Path(library.root_path).resolve()
     items = (
-        await session.execute(
-            select(Item)
-            .where(
-                Item.library_id == library.id,
-                Item.kind == ItemKind.COMIC.value,
-                Item.state == ItemState.UNMATCHED.value,
+        (
+            await session.execute(
+                select(Item)
+                .where(
+                    Item.library_id == library.id,
+                    Item.kind == ItemKind.COMIC.value,
+                    Item.state == ItemState.UNMATCHED.value,
+                )
+                .order_by(Item.rel_path)
             )
-            .order_by(Item.rel_path)
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     # Group items by series to avoid redundant volume searches
     by_series: dict[str, list[Item]] = {}
@@ -187,7 +194,8 @@ async def auto_match_comic_library(
                     unknown = read_comicinfo_file(xml_path).unknown_elements
                 except Exception:
                     logger.warning(
-                        "Failed to read existing ComicInfo.xml", exc_info=True,
+                        "Failed to read existing ComicInfo.xml",
+                        exc_info=True,
                     )
                     unknown = None
 

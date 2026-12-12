@@ -97,8 +97,8 @@ class OpenLibraryProvider:
             if not isinstance(doc, dict):
                 continue
             isbns = [str(i) for i in doc.get("isbn", []) if i]
-            chosen_isbn = query.isbn if query.isbn and query.isbn in isbns else (
-                isbns[0] if isbns else ""
+            chosen_isbn = (
+                query.isbn if query.isbn and query.isbn in isbns else (isbns[0] if isbns else "")
             )
             work_key = str(doc.get("key") or "")
             provider_id = chosen_isbn or work_key.lstrip("/")

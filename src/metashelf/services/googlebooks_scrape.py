@@ -1,4 +1,5 @@
 """Shared helpers for manual Google Books search & metadata apply (ebooks and comics)."""
+
 import logging
 from pathlib import Path
 
@@ -17,9 +18,7 @@ from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 logger = logging.getLogger(__name__)
 
 
-async def get_google_books_provider(
-    request: Request, session: AsyncSession
-) -> GoogleBooksProvider:
+async def get_google_books_provider(request: Request, session: AsyncSession) -> GoogleBooksProvider:
     """Build a GoogleBooksProvider using app HTTP client, API key, and DB response cache."""
     http_client: httpx.AsyncClient = request.app.state.http_client
     settings = request.app.state.settings

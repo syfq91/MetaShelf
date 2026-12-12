@@ -71,3 +71,15 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["metashelf"]
+relative_files = true
+
+[tool.coverage.report]
+skip_empty = true
+
+[dependency-groups]
+dev = [
+    "pytest-cov>=7.1.0",
+]

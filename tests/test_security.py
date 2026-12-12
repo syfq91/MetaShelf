@@ -51,7 +51,6 @@ def test_http_routes_reject_invalid_library_paths(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         r_missing = client.post(
             "/settings/libraries",
             data={"name": "Missing", "lib_type": "movie", "root_path": str(missing_dir)},

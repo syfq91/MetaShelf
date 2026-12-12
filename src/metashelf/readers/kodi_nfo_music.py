@@ -65,9 +65,6 @@ class ParsedAlbumNfo:
     unknown_elements: list[etree._Element]
 
 
-
-
-
 def read_artist_nfo(path: Path) -> ParsedArtistNfo:
     """Parse Kodi artist.nfo into ArtistMetadata + preserved unknown XML elements."""
     parser = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
@@ -93,11 +90,7 @@ def read_artist_nfo(path: Path) -> ParsedArtistNfo:
         styles=[_text(el) for el in root.findall("style") if _text(el)],
         moods=[_text(el) for el in root.findall("mood") if _text(el)],
     )
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_ARTIST_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_ARTIST_TAGS]
     return ParsedArtistNfo(metadata=meta, unknown_elements=unknown)
 
 
@@ -140,9 +133,5 @@ def read_album_nfo(path: Path) -> ParsedAlbumNfo:
         themes=[_text(el) for el in root.findall("theme") if _text(el)],
         tracks=tracks,
     )
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_ALBUM_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_ALBUM_TAGS]
     return ParsedAlbumNfo(metadata=meta, unknown_elements=unknown)

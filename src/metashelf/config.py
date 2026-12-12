@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     def thumbnails_dir(self) -> Path:
         return self.config_dir / "thumbnails"
 
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return cached application settings."""

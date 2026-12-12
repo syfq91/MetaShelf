@@ -1,4 +1,5 @@
 """Movie sidecar save, revert, and path helpers."""
+
 import json
 import logging
 from pathlib import Path
@@ -55,7 +56,8 @@ async def save_movie_to_disk(
             unknown_elements = read_movie_nfo(existing_nfo).unknown_elements
         except Exception:
             logger.warning(
-                'Failed to read existing movie NFO; unknown elements not preserved', exc_info=True,
+                "Failed to read existing movie NFO; unknown elements not preserved",
+                exc_info=True,
             )
             unknown_elements = None
 
@@ -77,8 +79,8 @@ async def save_movie_to_disk(
     item.sidecar_mtime = target_nfo.stat().st_mtime
 
     artworks = (
-        await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == item.id))).scalars().all()
+    )
     has_poster = any(a.type == ArtworkType.POSTER.value for a in artworks)
     item.state = ItemState.COMPLETE.value if has_poster else ItemState.MATCHED.value
     await session.commit()

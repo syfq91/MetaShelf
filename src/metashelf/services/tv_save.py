@@ -1,4 +1,5 @@
 """TV show/episode sidecar save and batch episode fetch services."""
+
 import json
 import logging
 from pathlib import Path
@@ -25,6 +26,8 @@ from metashelf.writers.artwork import ArtworkDownloadError, download_artwork
 from metashelf.writers.kodi_nfo_tv import write_episode_nfo, write_tvshow_nfo
 
 logger = logging.getLogger(__name__)
+
+
 async def _upsert_artwork_record(
     session: AsyncSession,
     item_id: int,
@@ -73,7 +76,8 @@ async def save_show_to_disk(
             unknown = read_tvshow_nfo(nfo_path).unknown_elements
         except Exception:
             logger.warning(
-                'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
+                "Failed to read existing TV NFO; unknown elements not preserved",
+                exc_info=True,
             )
             unknown = None
 
@@ -93,8 +97,10 @@ async def save_show_to_disk(
     show_item.sidecar_mtime = nfo_path.stat().st_mtime
 
     arts = (
-        await session.execute(select(Artwork).where(Artwork.item_id == show_item.id))
-    ).scalars().all()
+        (await session.execute(select(Artwork).where(Artwork.item_id == show_item.id)))
+        .scalars()
+        .all()
+    )
     has_poster = any(a.type == ArtworkType.POSTER.value for a in arts)
     show_item.state = ItemState.COMPLETE.value if has_poster else ItemState.MATCHED.value
     await session.commit()
@@ -118,7 +124,8 @@ async def save_episode_to_disk(
             unknown = read_episode_nfo(nfo_path).unknown_elements
         except Exception:
             logger.warning(
-                'Failed to read existing TV NFO; unknown elements not preserved', exc_info=True,
+                "Failed to read existing TV NFO; unknown elements not preserved",
+                exc_info=True,
             )
             unknown = None
 
@@ -158,9 +165,10 @@ async def fill_missing_show_artwork_from_fanart(
     if not fanart_api_key.strip():
         return 0
     pids: dict[str, str] = json.loads(show_item.provider_ids_json or "{}")
-    tvdb_id = pids.get("tvdb") or ShowMetadata.model_validate_json(
-        show_item.metadata_json or "{}"
-    ).tvdb_id
+    tvdb_id = (
+        pids.get("tvdb")
+        or ShowMetadata.model_validate_json(show_item.metadata_json or "{}").tvdb_id
+    )
     if not tvdb_id:
         return 0
 
@@ -247,12 +255,16 @@ async def fetch_all_episodes_for_show(
 
     # 2. Iterate seasons and fetch episodes + season posters
     seasons = (
-        await session.execute(
-            select(Item)
-            .where(Item.parent_id == show_item.id, Item.kind == ItemKind.SEASON.value)
-            .order_by(Item.rel_path)
+        (
+            await session.execute(
+                select(Item)
+                .where(Item.parent_id == show_item.id, Item.kind == ItemKind.SEASON.value)
+                .order_by(Item.rel_path)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     updated_episodes = 0
     for season_item in seasons:
@@ -288,12 +300,16 @@ async def fetch_all_episodes_for_show(
         by_ep_num: dict[int, EpisodeMetadata] = {ep.episode: ep for ep in remote_eps}
 
         local_eps = (
-            await session.execute(
-                select(Item)
-                .where(Item.parent_id == season_item.id, Item.kind == ItemKind.EPISODE.value)
-                .order_by(Item.rel_path)
+            (
+                await session.execute(
+                    select(Item)
+                    .where(Item.parent_id == season_item.id, Item.kind == ItemKind.EPISODE.value)
+                    .order_by(Item.rel_path)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         for ep_item in local_eps:
             local_meta = EpisodeMetadata.model_validate_json(ep_item.metadata_json or "{}")

@@ -76,9 +76,7 @@ async def test_phase6_fetch_subtitles_and_lyrics_never_overwrite_existing(tmp_pa
         )
     )
     respx.post("https://api.opensubtitles.com/api/v1/login").mock(
-        return_value=httpx.Response(
-            200, text=(OS_FIX / "login.json").read_text(encoding="utf-8")
-        )
+        return_value=httpx.Response(200, text=(OS_FIX / "login.json").read_text(encoding="utf-8"))
     )
     respx.post("https://api.opensubtitles.com/api/v1/download").mock(
         return_value=httpx.Response(
@@ -86,9 +84,7 @@ async def test_phase6_fetch_subtitles_and_lyrics_never_overwrite_existing(tmp_pa
         )
     )
     respx.get("https://dl.opensubtitles.org/en/download/sub/5274788").mock(
-        return_value=httpx.Response(
-            200, content=b"1\n00:00:01,000 --> 00:00:02,000\nHola.\n"
-        )
+        return_value=httpx.Response(200, content=b"1\n00:00:01,000 --> 00:00:02,000\nHola.\n")
     )
 
     # Mock LRCLIB
@@ -115,13 +111,9 @@ async def test_phase6_fetch_subtitles_and_lyrics_never_overwrite_existing(tmp_pa
     )
     app = create_app(settings=settings)
     async with app.router.lifespan_context(app), app.state.session_factory() as session:
-        m_lib = Library(
-            name="Movies", type="movie", root_path=str(media_root / "movies")
-        )
+        m_lib = Library(name="Movies", type="movie", root_path=str(media_root / "movies"))
         t_lib = Library(name="TV", type="tv", root_path=str(media_root / "tv"))
-        mu_lib = Library(
-            name="Music", type="music", root_path=str(media_root / "music")
-        )
+        mu_lib = Library(name="Music", type="music", root_path=str(media_root / "music"))
         session.add_all([m_lib, t_lib, mu_lib])
         await session.commit()
 

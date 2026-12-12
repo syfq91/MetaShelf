@@ -20,7 +20,6 @@ def test_library_crud_and_dir_picker(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # Non-existent directory is rejected
         bad = client.post(
             "/settings/libraries",

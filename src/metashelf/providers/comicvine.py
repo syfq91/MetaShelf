@@ -290,8 +290,6 @@ class ComicVineProvider:
                 continue
             alt_url = str(alt.get("original_url") or alt.get("super_url") or "")
             if alt_url and alt_url not in seen:
-                candidates.append(
-                    ArtworkCandidate(type=ArtworkType.COVER.value, url=alt_url)
-                )
+                candidates.append(ArtworkCandidate(type=ArtworkType.COVER.value, url=alt_url))
                 seen.add(alt_url)
         return candidates

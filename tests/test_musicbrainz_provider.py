@@ -20,9 +20,7 @@ async def test_musicbrainz_artist_and_album_search_fetch() -> None:
             200, text=(FIXTURES / "search_artist_daft_punk.json").read_text(encoding="utf-8")
         )
     )
-    respx.get(
-        "https://musicbrainz.org/ws/2/artist/056e4f3e-d505-4dad-8ec1-d04f521cbb56"
-    ).mock(
+    respx.get("https://musicbrainz.org/ws/2/artist/056e4f3e-d505-4dad-8ec1-d04f521cbb56").mock(
         return_value=httpx.Response(
             200, text=(FIXTURES / "artist_daft_punk.json").read_text(encoding="utf-8")
         )
@@ -54,9 +52,7 @@ async def test_musicbrainz_artist_and_album_search_fetch() -> None:
         assert artists[0].provider_id == "056e4f3e-d505-4dad-8ec1-d04f521cbb56"
         assert "MetaShelf/" in artist_search_route.calls[0].request.headers["user-agent"]
 
-        artist = await provider.fetch(
-            "artist", "056e4f3e-d505-4dad-8ec1-d04f521cbb56", "en"
-        )
+        artist = await provider.fetch("artist", "056e4f3e-d505-4dad-8ec1-d04f521cbb56", "en")
         assert isinstance(artist, ArtistMetadata)
         assert artist.name == "Daft Punk"
         assert artist.formed == "1993"

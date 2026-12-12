@@ -55,6 +55,8 @@ from metashelf.writers.subtitles import (
 )
 
 logger = logging.getLogger(__name__)
+
+
 async def _job_is_cancelled(session: AsyncSession, job: Job) -> bool:
     """Refresh the job row and report whether cancellation was requested."""
     await session.refresh(job)
@@ -151,10 +153,14 @@ async def handle_fetch_subtitles(
 
     target_kind = ItemKind.MOVIE.value if lib.type == "movie" else ItemKind.EPISODE.value
     items = (
-        await session.execute(
-            select(Item).where(Item.library_id == library_id, Item.kind == target_kind)
+        (
+            await session.execute(
+                select(Item).where(Item.library_id == library_id, Item.kind == target_kind)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     prov: SubtitleProvider = OpenSubtitlesProvider(
         api_key=settings.opensubtitles_api_key,
@@ -251,10 +257,14 @@ async def handle_fetch_lyrics(
 
     only_missing = bool(payload.get("only_missing", True))
     tracks = (
-        await session.execute(
-            select(Item).where(Item.library_id == library_id, Item.kind == ItemKind.TRACK.value)
+        (
+            await session.execute(
+                select(Item).where(Item.library_id == library_id, Item.kind == ItemKind.TRACK.value)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     prov: LyricsProvider = LRCLIBProvider(
         http_client=http_client,
@@ -373,14 +383,18 @@ async def handle_auto_match(
     provider = TMDBProvider(api_key=api_key, http_client=http_client, cache=cache)
 
     items = (
-        await session.execute(
-            select(Item).where(
-                Item.library_id == library_id,
-                Item.kind == ItemKind.MOVIE.value,
-                Item.state == ItemState.UNMATCHED.value,
+        (
+            await session.execute(
+                select(Item).where(
+                    Item.library_id == library_id,
+                    Item.kind == ItemKind.MOVIE.value,
+                    Item.state == ItemState.UNMATCHED.value,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     job.total = len(items)
     job.progress = 0

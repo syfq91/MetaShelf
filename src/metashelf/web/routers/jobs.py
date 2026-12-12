@@ -24,9 +24,7 @@ async def jobs_page(
 ) -> HTMLResponse:
     """Render the Jobs page."""
     nav_ctx = await get_nav_context(session)
-    jobs = (
-        await session.execute(select(Job).order_by(Job.id.desc()).limit(100))
-    ).scalars().all()
+    jobs = (await session.execute(select(Job).order_by(Job.id.desc()).limit(100))).scalars().all()
     return render_template(
         request,
         "jobs/index.html",
@@ -40,9 +38,7 @@ async def jobs_table_fragment(
     session: DbSession,
 ) -> HTMLResponse:
     """Return HTMX fragment for the jobs table."""
-    jobs = (
-        await session.execute(select(Job).order_by(Job.id.desc()).limit(100))
-    ).scalars().all()
+    jobs = (await session.execute(select(Job).order_by(Job.id.desc()).limit(100))).scalars().all()
     return render_template(request, "jobs/_table.html", {"jobs": jobs})
 
 
@@ -148,9 +144,7 @@ async def cancel_job(
         job.finished_at = datetime.now(UTC)
         await session.commit()
 
-    jobs = (
-        await session.execute(select(Job).order_by(Job.id.desc()).limit(100))
-    ).scalars().all()
+    jobs = (await session.execute(select(Job).order_by(Job.id.desc()).limit(100))).scalars().all()
     return render_template(request, "jobs/_table.html", {"jobs": jobs})
 
 
@@ -169,8 +163,10 @@ async def jobs_stream(
                 break
             async with session_factory() as session:
                 jobs = (
-                    await session.execute(select(Job).order_by(Job.id.desc()).limit(20))
-                ).scalars().all()
+                    (await session.execute(select(Job).order_by(Job.id.desc()).limit(20)))
+                    .scalars()
+                    .all()
+                )
                 payload = [
                     {
                         "id": j.id,

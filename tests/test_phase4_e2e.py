@@ -54,7 +54,6 @@ def _make_epub(
         zf.writestr("OEBPS/package.opf", opf)
 
 
-
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (200, 300), color=(100, 60, 20)).save(buf, format="JPEG")
@@ -99,7 +98,6 @@ async def test_phase4_ebooks_get_opf_and_cover_and_rebuild_index(tmp_path: Path)
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         r_lib = client.post(
             "/settings/libraries",
             data={"name": "Ebooks", "lib_type": "ebook", "root_path": str(ebook_root)},

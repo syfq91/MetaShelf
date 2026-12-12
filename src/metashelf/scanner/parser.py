@@ -117,18 +117,14 @@ class ParsedComicName:
 
 _COMIC_YEAR_RE = re.compile(r"[\(\[]\s*((?:19|20)\d{2})\s*[\)\]]")
 _COMIC_BARE_YEAR_END_RE = re.compile(r"\s((?:19|20)\d{2})\s*$")
-_COMIC_VOL_RE = re.compile(
-    r"\b(?:vol\.?|volume|v)\s*[-_. ]?\s*(\d+)\b", re.IGNORECASE
-)
+_COMIC_VOL_RE = re.compile(r"\b(?:vol\.?|volume|v)\s*[-_. ]?\s*(\d+)\b", re.IGNORECASE)
 _COMIC_RANGE_RE = re.compile(r"#?\b(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\b")
 _COMIC_HASH_ISSUE_RE = re.compile(r"#(\d+(?:\.\d+)?[A-Za-z]{0,2})(?![\d.])")
 _COMIC_KEYWORD_ISSUE_RE = re.compile(
     r"\b(?:no\.?|issue|iss)\s*(\d+(?:\.\d+)?[A-Za-z]{0,2})(?![\d.])", re.IGNORECASE
 )
 _COMIC_NUM_ISSUE_RE = re.compile(r"\b(\d+(?:\.\d+)?[A-Za-z]?)\s*$")
-_COMIC_LEADING_TAG_RE = re.compile(
-    r"^\s*(?:\[[^\]]*\]|(?!\((?:19|20)\d{2}\))\([^)]*\))\s*"
-)
+_COMIC_LEADING_TAG_RE = re.compile(r"^\s*(?:\[[^\]]*\]|(?!\((?:19|20)\d{2}\))\([^)]*\))\s*")
 _COMIC_FORMAT_RE = re.compile(r"\b(TPB|HC|OGN)\b", re.IGNORECASE)
 _COMIC_FORMAT_LABELS = {
     "TPB": "Trade Paperback",

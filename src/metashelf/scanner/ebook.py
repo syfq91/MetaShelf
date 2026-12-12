@@ -1,4 +1,5 @@
 """Ebook (.epub) library scanner with embedded OPF prefill and sidecar adoption."""
+
 import json
 import logging
 from pathlib import Path
@@ -22,8 +23,8 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
         return stats
 
     existing_rows = (
-        await session.execute(select(Item).where(Item.library_id == library.id))
-    ).scalars().all()
+        (await session.execute(select(Item).where(Item.library_id == library.id))).scalars().all()
+    )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
     epub_files = sorted(
@@ -63,7 +64,7 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
                 if provider_ids or meta.isbn or meta.description:
                     state = ItemState.MATCHED.value
             except Exception:
-                logger.warning('Failed to parse existing ebook sidecar', exc_info=True)
+                logger.warning("Failed to parse existing ebook sidecar", exc_info=True)
                 state = ItemState.ERROR.value
         else:
             try:
@@ -73,7 +74,7 @@ async def scan_ebook_library(session: AsyncSession, library: Library) -> ScanSta
                     if not meta.title:
                         meta.title = epub_path.stem
             except Exception:
-                logger.warning('Failed to parse existing ebook sidecar', exc_info=True)
+                logger.warning("Failed to parse existing ebook sidecar", exc_info=True)
                 pass
 
         if existing is None:

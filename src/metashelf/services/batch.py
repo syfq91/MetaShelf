@@ -1,4 +1,5 @@
 """Batch operations with dry-run and unified diff preview."""
+
 from __future__ import annotations
 
 import difflib
@@ -78,7 +79,7 @@ def _compute_movie_nfo_diff(
             parsed = read_movie_nfo(target_nfo)
             unknown_elements = parsed.unknown_elements
         except Exception:
-            logger.warning('Failed to read existing movie NFO in batch preview', exc_info=True)
+            logger.warning("Failed to read existing movie NFO in batch preview", exc_info=True)
             unknown_elements = None
 
     meta = MovieMetadata.model_validate_json(item.metadata_json)
@@ -270,7 +271,10 @@ async def execute_batch_action(
                     break
                 except Exception as exc:
                     logger.warning(
-                        "Batch action failed for item %s: %s", item.id, exc, exc_info=True,
+                        "Batch action failed for item %s: %s",
+                        item.id,
+                        exc,
+                        exc_info=True,
                     )
                     result.errors.append(f"{item.title or item.id}: {exc}")
         finally:

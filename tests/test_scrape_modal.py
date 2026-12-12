@@ -16,7 +16,6 @@ from metashelf.scanner.movie import scan_movie_library
 FIXTURES = Path(__file__).parent / "fixtures" / "tmdb"
 
 
-
 def _jpeg_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (100, 150), color=(10, 20, 30)).save(buf, format="JPEG")
@@ -59,7 +58,6 @@ async def test_scrape_modal_search_and_apply(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))
             session.add(lib)

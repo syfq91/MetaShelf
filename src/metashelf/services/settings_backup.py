@@ -1,4 +1,5 @@
 """Export and import of MetaShelf settings and library definitions."""
+
 from __future__ import annotations
 
 import json
@@ -23,7 +24,7 @@ async def export_settings_bundle(session: AsyncSession) -> dict[str, Any]:
         try:
             settings_map[row.key] = json.loads(row.value_json)
         except Exception:
-            logger.warning('Non-JSON setting value exported raw', exc_info=True)
+            logger.warning("Non-JSON setting value exported raw", exc_info=True)
             settings_map[row.key] = row.value_json
 
     libraries = list((await session.scalars(select(Library).order_by(Library.id))).all())
@@ -76,9 +77,7 @@ async def import_settings_bundle(
 
     imported_libs = 0
     for name, lib_type, resolved, enabled, scan_cron in validated_libs:
-        existing = await session.scalar(
-            select(Library).where(Library.root_path == str(resolved))
-        )
+        existing = await session.scalar(select(Library).where(Library.root_path == str(resolved)))
         if existing is None:
             session.add(
                 Library(

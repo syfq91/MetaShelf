@@ -80,9 +80,7 @@ async def download_bytes_capped(
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         validate_artwork_url(current)
-        async with http_client.stream(
-            "GET", current, timeout=30.0, follow_redirects=False
-        ) as resp:
+        async with http_client.stream("GET", current, timeout=30.0, follow_redirects=False) as resp:
             if allow_redirects and resp.is_redirect:
                 location = resp.headers.get("location")
                 if not location:
@@ -99,9 +97,7 @@ async def download_bytes_capped(
             async for chunk in resp.aiter_bytes():
                 chunks.extend(chunk)
                 if len(chunks) > MAX_ARTWORK_BYTES:
-                    raise ArtworkDownloadError(
-                        f"Artwork exceeds {MAX_ARTWORK_BYTES} bytes limit"
-                    )
+                    raise ArtworkDownloadError(f"Artwork exceeds {MAX_ARTWORK_BYTES} bytes limit")
             return bytes(chunks)
     raise ArtworkDownloadError(f"Too many redirects from {url}")
 

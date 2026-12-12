@@ -39,9 +39,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 
 async def _libraries_context(session: AsyncSession) -> dict[str, object]:
-    libraries = (
-        await session.execute(select(Library).order_by(Library.id.asc()))
-    ).scalars().all()
+    libraries = (await session.execute(select(Library).order_by(Library.id.asc()))).scalars().all()
     return {"libraries": libraries}
 
 
@@ -135,9 +133,7 @@ async def create_library(
             error = f"Directory does not exist: {resolved}"
         else:
             existing = (
-                await session.execute(
-                    select(Library).where(Library.root_path == str(resolved))
-                )
+                await session.execute(select(Library).where(Library.root_path == str(resolved)))
             ).scalar_one_or_none()
             if existing is not None:
                 error = f"A library already exists for {resolved}."
@@ -263,9 +259,7 @@ async def save_preferences(
     if tmdb_api_key.strip():
         await set_setting_value(session, SETTING_TMDB_KEY, tmdb_api_key.strip())
     if google_books_api_key.strip():
-        await set_setting_value(
-            session, SETTING_GOOGLE_BOOKS_KEY, google_books_api_key.strip()
-        )
+        await set_setting_value(session, SETTING_GOOGLE_BOOKS_KEY, google_books_api_key.strip())
     if fanart_api_key.strip():
         await set_setting_value(session, SETTING_FANART_KEY, fanart_api_key.strip())
     await set_setting_value(session, SETTING_LANGUAGE, language.strip() or "en-US")

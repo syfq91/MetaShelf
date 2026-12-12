@@ -73,10 +73,6 @@ class ParsedComicInfo:
     unknown_elements: list[etree._Element]
 
 
-
-
-
-
 def _sentinel_int(el: etree._Element | None) -> int | None:
     """Parse an xs:int element, normalizing the schema's -1 'unset' default to None."""
     value = _int_or_none(_text(el))
@@ -202,11 +198,7 @@ def read_comicinfo_bytes(data: bytes) -> ParsedComicInfo:
         main_character_or_team=_text(root.find("MainCharacterOrTeam")),
         review=_text(root.find("Review")),
     )
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_COMICINFO_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_COMICINFO_TAGS]
     return ParsedComicInfo(metadata=meta, unknown_elements=unknown)
 
 

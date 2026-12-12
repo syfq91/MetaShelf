@@ -23,7 +23,6 @@ async def test_settings_export_and_import_rejects_missing_dir(tmp_path: Path) ->
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # Add library and preference
         r_lib = client.post(
             "/settings/libraries",

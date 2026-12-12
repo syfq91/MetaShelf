@@ -164,9 +164,7 @@ class MusicBrainzProvider:
         )
         life = data.get("life-span") or {}
         tags = [
-            str(t["name"])
-            for t in data.get("tags", [])
-            if isinstance(t, dict) and t.get("name")
+            str(t["name"]) for t in data.get("tags", []) if isinstance(t, dict) and t.get("name")
         ]
         return ArtistMetadata(
             name=str(data.get("name") or ""),
@@ -223,9 +221,7 @@ class MusicBrainzProvider:
 
         release_date = str(data.get("date") or "")
         tags = [
-            str(t["name"])
-            for t in data.get("tags", [])
-            if isinstance(t, dict) and t.get("name")
+            str(t["name"]) for t in data.get("tags", []) if isinstance(t, dict) and t.get("name")
         ]
         return AlbumMetadata(
             title=str(data.get("title") or ""),

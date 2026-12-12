@@ -41,9 +41,7 @@ async def test_opensubtitles_hash_first_search_download_and_quota() -> None:
         )
     )
     respx.post("https://api.opensubtitles.com/api/v1/login").mock(
-        return_value=httpx.Response(
-            200, text=(FIXTURES / "login.json").read_text(encoding="utf-8")
-        )
+        return_value=httpx.Response(200, text=(FIXTURES / "login.json").read_text(encoding="utf-8"))
     )
     respx.post("https://api.opensubtitles.com/api/v1/download").mock(
         return_value=httpx.Response(
@@ -86,9 +84,7 @@ async def test_opensubtitles_hash_first_search_download_and_quota() -> None:
 @respx.mock
 async def test_opensubtitles_quota_exceeded_raises() -> None:
     respx.post("https://api.opensubtitles.com/api/v1/login").mock(
-        return_value=httpx.Response(
-            200, text=(FIXTURES / "login.json").read_text(encoding="utf-8")
-        )
+        return_value=httpx.Response(200, text=(FIXTURES / "login.json").read_text(encoding="utf-8"))
     )
     respx.post("https://api.opensubtitles.com/api/v1/download").mock(
         return_value=httpx.Response(406, json={"message": "Daily download quota exceeded"})

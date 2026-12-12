@@ -44,26 +44,32 @@ async def test_scan_tv_library_hierarchy_specials_and_multiepisode(tmp_path: Pat
             stats = await scan_tv_library(session, lib)
             assert stats.added == 4  # 4 episode video files
 
-            shows = (
-                await session.execute(select(Item).where(Item.kind == "show"))
-            ).scalars().all()
+            shows = (await session.execute(select(Item).where(Item.kind == "show"))).scalars().all()
             assert len(shows) == 1
             assert shows[0].title == "Breaking Bad"
             assert shows[0].year == 2008
 
             seasons = (
-                await session.execute(
-                    select(Item).where(Item.kind == "season").order_by(Item.rel_path)
+                (
+                    await session.execute(
+                        select(Item).where(Item.kind == "season").order_by(Item.rel_path)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert len(seasons) == 3  # Season 0, 1, 2
             assert all(s.parent_id == shows[0].id for s in seasons)
 
             episodes = (
-                await session.execute(
-                    select(Item).where(Item.kind == "episode").order_by(Item.rel_path)
+                (
+                    await session.execute(
+                        select(Item).where(Item.kind == "episode").order_by(Item.rel_path)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert len(episodes) == 4
             assert '"episodes":[2,3]' in episodes[1].metadata_json
 

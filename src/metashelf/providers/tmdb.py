@@ -244,9 +244,7 @@ class TMDBProvider:
 
         collection_data = data.get("belongs_to_collection")
         collection_name = (
-            str(collection_data.get("name") or "")
-            if isinstance(collection_data, dict)
-            else ""
+            str(collection_data.get("name") or "") if isinstance(collection_data, dict) else ""
         )
 
         overview = str(data.get("overview") or "")

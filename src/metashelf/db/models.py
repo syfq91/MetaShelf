@@ -100,9 +100,7 @@ class SidecarFile(Base):
 
 class Artwork(Base):
     __tablename__ = "artwork"
-    __table_args__ = (
-        UniqueConstraint("item_id", "type", name="uq_artwork_item_type"),
-    )
+    __table_args__ = (UniqueConstraint("item_id", "type", name="uq_artwork_item_type"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     item_id: Mapped[int] = mapped_column(

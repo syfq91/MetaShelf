@@ -48,9 +48,6 @@ class ParsedMovieNfo:
     unknown_elements: list[etree._Element]
 
 
-
-
-
 def read_movie_nfo(path: Path) -> ParsedMovieNfo:
     """Parse a Kodi movie NFO file into MovieMetadata + preserved unknown XML elements."""
     parser = etree.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=True)
@@ -125,9 +122,5 @@ def read_movie_nfo(path: Path) -> ParsedMovieNfo:
             )
     meta.actors = actors
 
-    unknown = [
-        el
-        for el in root
-        if isinstance(el.tag, str) and el.tag not in KNOWN_MOVIE_TAGS
-    ]
+    unknown = [el for el in root if isinstance(el.tag, str) and el.tag not in KNOWN_MOVIE_TAGS]
     return ParsedMovieNfo(metadata=meta, unknown_elements=unknown)

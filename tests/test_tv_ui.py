@@ -21,18 +21,13 @@ async def test_tv_tree_navigation_and_save(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         async with app.state.session_factory() as session:
             lib = Library(name="TV", type="tv", root_path=str(tv_root))
             session.add(lib)
             await session.commit()
             await scan_tv_library(session, lib)
-            show = (
-                await session.execute(select(Item).where(Item.kind == "show"))
-            ).scalar_one()
-            ep = (
-                await session.execute(select(Item).where(Item.kind == "episode"))
-            ).scalar_one()
+            show = (await session.execute(select(Item).where(Item.kind == "show"))).scalar_one()
+            ep = (await session.execute(select(Item).where(Item.kind == "episode"))).scalar_one()
             show_id, ep_id = show.id, ep.id
 
         r = client.get("/tv")

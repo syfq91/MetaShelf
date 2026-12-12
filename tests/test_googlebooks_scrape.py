@@ -93,9 +93,7 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
     app = create_app(settings=Settings(config_dir=tmp_path / "config"))
     with TestClient(app) as client:
         # Google Books API key saved through Settings reaches the provider
-        r_prefs = client.post(
-            "/settings/preferences", data={"google_books_api_key": "test-gb-key"}
-        )
+        r_prefs = client.post("/settings/preferences", data={"google_books_api_key": "test-gb-key"})
         assert r_prefs.status_code == 200
         r_settings = client.get("/settings")
         assert "Google Books API Key (configured)" in r_settings.text

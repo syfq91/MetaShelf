@@ -128,11 +128,7 @@ class LibraryScheduler:
         enqueued_ids: list[int] = []
         async with self._session_factory() as session:
             libraries = list(
-                (
-                    await session.scalars(
-                        select(Library).where(Library.enabled.is_(True))
-                    )
-                ).all()
+                (await session.scalars(select(Library).where(Library.enabled.is_(True)))).all()
             )
             for lib in libraries:
                 interval = parse_cron_interval_seconds(lib.scan_cron or "")

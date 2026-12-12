@@ -1,4 +1,5 @@
 """Movie library scanner and NFO adoption."""
+
 import json
 import logging
 from pathlib import Path
@@ -57,8 +58,8 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
         return stats
 
     existing_rows = (
-        await session.execute(select(Item).where(Item.library_id == library.id))
-    ).scalars().all()
+        (await session.execute(select(Item).where(Item.library_id == library.id))).scalars().all()
+    )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
     video_files = sorted(
@@ -69,7 +70,6 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
         and not p.name.startswith(".")
         and not is_ignored_video(p)
     )
-
 
     for video_path in video_files:
         rel_path = video_path.relative_to(root).as_posix()
@@ -110,7 +110,7 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
                     else ItemState.UNMATCHED.value
                 )
             except Exception:
-                logger.warning('Failed to parse existing movie NFO sidecar', exc_info=True)
+                logger.warning("Failed to parse existing movie NFO sidecar", exc_info=True)
                 state = ItemState.ERROR.value
 
         if existing is None:
@@ -150,9 +150,9 @@ async def scan_movie_library(session: AsyncSession, library: Library) -> ScanSta
         if art_on_disk:
             existing_art = {
                 a.type: a
-                for a in (
-                    await session.execute(select(Artwork).where(Artwork.item_id == item.id))
-                ).scalars().all()
+                for a in (await session.execute(select(Artwork).where(Artwork.item_id == item.id)))
+                .scalars()
+                .all()
             }
             for art_type, art_path in art_on_disk.items():
                 art_rel = art_path.relative_to(root).as_posix()

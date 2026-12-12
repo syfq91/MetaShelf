@@ -21,6 +21,8 @@ from metashelf.providers.fanart import FanartTVProvider
 from metashelf.services.tv_save import fill_missing_show_artwork_from_fanart
 
 FANART_FIX = Path(__file__).parent / "fixtures" / "fanart"
+
+
 def _png_bytes() -> bytes:
     buf = BytesIO()
     Image.new("RGB", (2, 2), (10, 20, 30)).save(buf, format="PNG")
@@ -91,9 +93,7 @@ async def test_fill_missing_show_artwork_from_fanart(tmp_path: Path) -> None:
                 rel_path="Breaking Bad (2008)",
                 title="Breaking Bad",
                 provider_ids_json='{"tmdb": "1396", "tvdb": "81189"}',
-                metadata_json=ShowMetadata(
-                    title="Breaking Bad", tvdb_id="81189"
-                ).model_dump_json(),
+                metadata_json=ShowMetadata(title="Breaking Bad", tvdb_id="81189").model_dump_json(),
             )
             session.add(show)
             await session.commit()
@@ -101,8 +101,7 @@ async def test_fill_missing_show_artwork_from_fanart(tmp_path: Path) -> None:
             async with httpx.AsyncClient() as client:
                 # No key configured -> no-op.
                 assert (
-                    await fill_missing_show_artwork_from_fanart(session, show, lib, client, "")
-                    == 0
+                    await fill_missing_show_artwork_from_fanart(session, show, lib, client, "") == 0
                 )
                 downloaded = await fill_missing_show_artwork_from_fanart(
                     session, show, lib, client, "fanart-key"
@@ -117,8 +116,10 @@ async def test_fill_missing_show_artwork_from_fanart(tmp_path: Path) -> None:
             assert (show_dir / "logo.jpg").is_file()
 
             arts = (
-                await session.execute(select(Artwork).where(Artwork.item_id == show.id))
-            ).scalars().all()
+                (await session.execute(select(Artwork).where(Artwork.item_id == show.id)))
+                .scalars()
+                .all()
+            )
             assert {a.type for a in arts} == {"fanart", "banner", "logo"}
     finally:
         await engine.dispose()

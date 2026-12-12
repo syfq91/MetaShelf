@@ -56,9 +56,7 @@ async def test_scan_movie_library_and_adopt_nfo(tmp_path: Path) -> None:
             assert stats.added == 2
             assert stats.updated == 0
 
-            items = (
-                await session.execute(select(Item).order_by(Item.rel_path))
-            ).scalars().all()
+            items = (await session.execute(select(Item).order_by(Item.rel_path))).scalars().all()
             assert len(items) == 2
 
             inception = items[0]

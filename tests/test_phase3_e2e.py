@@ -20,7 +20,6 @@ MB_FIX = Path(__file__).parent / "fixtures" / "musicbrainz"
 CAA_FIX = Path(__file__).parent / "fixtures" / "coverart"
 
 
-
 def _write_mp3(path: Path, title: str, artist: str, album: str, track: str, year: str) -> None:
     frame = b"\xff\xfb\x90\x00" + b"\x00" * 413
     path.write_bytes(frame * 2)
@@ -79,9 +78,7 @@ async def test_phase3_artist_with_two_albums_gets_nfos_and_covers(tmp_path: Path
             200, text=(MB_FIX / "search_artist_daft_punk.json").read_text(encoding="utf-8")
         )
     )
-    respx.get(
-        "https://musicbrainz.org/ws/2/artist/056e4f3e-d505-4dad-8ec1-d04f521cbb56"
-    ).mock(
+    respx.get("https://musicbrainz.org/ws/2/artist/056e4f3e-d505-4dad-8ec1-d04f521cbb56").mock(
         return_value=httpx.Response(
             200, text=(MB_FIX / "artist_daft_punk.json").read_text(encoding="utf-8")
         )
@@ -208,7 +205,6 @@ async def test_phase3_artist_with_two_albums_gets_nfos_and_covers(tmp_path: Path
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # 1. Create Music library & scan
         r_lib = client.post(
             "/settings/libraries",

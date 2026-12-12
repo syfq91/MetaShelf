@@ -1,4 +1,5 @@
 """Per-library preferences stored in the `setting` table (ADR 0008)."""
+
 from __future__ import annotations
 
 import logging

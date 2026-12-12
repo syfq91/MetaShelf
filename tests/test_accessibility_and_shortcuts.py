@@ -15,7 +15,6 @@ def test_accessibility_shortcuts_empty_states_and_error_toasts(tmp_path: Path) -
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         r = client.get("/movies")
         assert r.status_code == 200
         # Accessibility & ARIA

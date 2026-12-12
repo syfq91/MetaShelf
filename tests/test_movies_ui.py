@@ -20,7 +20,6 @@ async def test_movies_view_edit_save_revert(tmp_path: Path) -> None:
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
-
         # Seed library and scan
         async with app.state.session_factory() as session:
             lib = Library(name="Movies", type="movie", root_path=str(media_root))

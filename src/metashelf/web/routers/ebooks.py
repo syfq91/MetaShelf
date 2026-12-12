@@ -1,4 +1,5 @@
 """Ebooks library view, detail editor (series, multiple authors, ISBN), and OPF saving."""
+
 import json
 import logging
 from pathlib import Path
@@ -45,9 +46,7 @@ async def ebooks_index(
         (await session.scalar(select(func.count()).select_from(stmt.subquery()))) or 0
     )
     items = list(
-        (await session.execute(stmt.order_by(Item.title.asc()).limit(PAGE_SIZE)))
-        .scalars()
-        .all()
+        (await session.execute(stmt.order_by(Item.title.asc()).limit(PAGE_SIZE))).scalars().all()
     )
     ebook_groups = group_by_folder(items, EbookMetadata)
 
@@ -203,7 +202,8 @@ async def ebook_save(
             unknown = read_opf_file(opf_path).unknown_elements
         except Exception:
             logger.warning(
-                'Failed to read existing OPF; unknown elements not preserved', exc_info=True,
+                "Failed to read existing OPF; unknown elements not preserved",
+                exc_info=True,
             )
             unknown = None
 

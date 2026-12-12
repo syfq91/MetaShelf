@@ -1,4 +1,5 @@
 """Music library scanner using folder structure and mutagen audio tags."""
+
 import json
 import logging
 import re
@@ -71,7 +72,7 @@ def read_audio_tags(path: Path) -> TrackMetadata:
     try:
         audio = MutagenFile(path, easy=True)
     except Exception:
-        logger.warning('Failed to parse/read music sidecar or audio tags', exc_info=True)
+        logger.warning("Failed to parse/read music sidecar or audio tags", exc_info=True)
         audio = None
 
     if audio is None:
@@ -126,16 +127,14 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
         return stats
 
     existing_rows = (
-        await session.execute(select(Item).where(Item.library_id == library.id))
-    ).scalars().all()
+        (await session.execute(select(Item).where(Item.library_id == library.id))).scalars().all()
+    )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
 
     audio_files = sorted(
         p
         for p in root.rglob("*")
-        if p.is_file()
-        and p.suffix.lower() in AUDIO_EXTENSIONS
-        and not p.name.startswith(".")
+        if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS and not p.name.startswith(".")
     )
 
     artists_seen: dict[str, Item] = {}
@@ -161,9 +160,7 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
         artist_item = artists_seen.get(artist_rel) or by_rel_path.get(artist_rel)
         if artist_item is None:
             artist_name = (
-                track_meta.artist
-                if artist_dir == root and track_meta.artist
-                else artist_dir.name
+                track_meta.artist if artist_dir == root and track_meta.artist else artist_dir.name
             )
             a_meta = ArtistMetadata(name=artist_name, sort_name=artist_name)
             a_pids: dict[str, str] = {}
@@ -177,7 +174,8 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                         a_state = ItemState.MATCHED.value
                 except Exception:
                     logger.warning(
-                        'Failed to parse/read music sidecar or audio tags', exc_info=True,
+                        "Failed to parse/read music sidecar or audio tags",
+                        exc_info=True,
                     )
                     a_state = ItemState.ERROR.value
 
@@ -231,7 +229,8 @@ async def scan_music_library(session: AsyncSession, library: Library) -> ScanSta
                         alb_state = ItemState.MATCHED.value
                 except Exception:
                     logger.warning(
-                        'Failed to parse/read music sidecar or audio tags', exc_info=True,
+                        "Failed to parse/read music sidecar or audio tags",
+                        exc_info=True,
                     )
                     alb_state = ItemState.ERROR.value
 

@@ -121,8 +121,7 @@ class JobWorker:
 
         self._stop_event.clear()
         self._tasks = [
-            asyncio.create_task(self._worker_loop(idx))
-            for idx in range(self._concurrency)
+            asyncio.create_task(self._worker_loop(idx)) for idx in range(self._concurrency)
         ]
 
     async def stop(self) -> None:
