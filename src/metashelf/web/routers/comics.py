@@ -261,6 +261,9 @@ async def comic_scrape_modal(
         raise HTTPException(status_code=404, detail="Comic not found")
     meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
     base = request.app.state.settings.base_url.rstrip("/")
+    query_title = meta.series or meta.title or item.title
+    if meta.volume is not None:
+        query_title = f"{query_title} Volume {meta.volume}".strip()
     return render_template(
         request,
         "partials/_googlebooks_modal.html",
@@ -270,7 +273,7 @@ async def comic_scrape_modal(
             "apply_url": f"{base}/comics/{item.id}/scrape/apply",
             "target_pane": "#comic-detail-pane",
             "show_isbn": False,
-            "query_title": meta.series or meta.title or item.title,
+            "query_title": query_title,
             "query_author": meta.writers[0] if meta.writers else "",
             "query_isbn": "",
             "candidates": None,
