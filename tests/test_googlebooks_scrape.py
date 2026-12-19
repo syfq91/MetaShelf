@@ -55,7 +55,7 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
 
     comics_dir = tmp_path / "comics" / "Saga"
     comics_dir.mkdir(parents=True)
-    _make_cbz(comics_dir / "Saga Vol. 3 #01.cbz")
+    _make_cbz(comics_dir / "Citrus v01 (2014) (Digital) (danke-Empire).cbz")
 
     gb_search_payload = {
         "items": [
@@ -173,7 +173,7 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
         r_cmodal = client.get(f"/comics/{comic_id}/scrape")
         assert r_cmodal.status_code == 200
         assert "Search Google Books (Comic)" in r_cmodal.text
-        assert 'value="Saga Volume 3"' in r_cmodal.text
+        assert 'value="Citrus 1"' in r_cmodal.text
 
         r_csearch = client.post(
             f"/comics/{comic_id}/scrape/search",

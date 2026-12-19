@@ -263,7 +263,7 @@ async def comic_scrape_modal(
     base = request.app.state.settings.base_url.rstrip("/")
     query_title = meta.series or meta.title or item.title
     if meta.volume is not None:
-        query_title = f"{query_title} Volume {meta.volume}".strip()
+        query_title = f"{query_title} {meta.volume}".strip()
     return render_template(
         request,
         "partials/_googlebooks_modal.html",

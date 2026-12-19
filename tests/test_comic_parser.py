@@ -55,6 +55,14 @@ def test_parse_comic_filename(
         ("Batman/Batman 001 2016.cbz", "Batman", "1", None, 2016, ""),
         ("Batman/Batman #1 (of 12) (2016).cbz", "Batman", "1", None, 2016, ""),
         ("Batman/Batman.001.cbz", "Batman", "1", None, None, ""),
+        (
+            "Citrus/Citrus v01 (2014) (Digital) (danke-Empire).cbz",
+            "Citrus",
+            "",
+            1,
+            2014,
+            "",
+        ),
     ],
 )
 def test_parse_comic_filename_extended_forms(

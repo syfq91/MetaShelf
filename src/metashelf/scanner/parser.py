@@ -125,6 +125,7 @@ _COMIC_KEYWORD_ISSUE_RE = re.compile(
 )
 _COMIC_NUM_ISSUE_RE = re.compile(r"\b(\d+(?:\.\d+)?[A-Za-z]?)\s*$")
 _COMIC_LEADING_TAG_RE = re.compile(r"^\s*(?:\[[^\]]*\]|(?!\((?:19|20)\d{2}\))\([^)]*\))\s*")
+_COMIC_TRAILING_TAG_RE = re.compile(r"\s*(?:\([^)]*\)|\[[^\]]*\])\s*$")
 _COMIC_FORMAT_RE = re.compile(r"\b(TPB|HC|OGN)\b", re.IGNORECASE)
 _COMIC_FORMAT_LABELS = {
     "TPB": "Trade Paperback",
@@ -210,6 +211,12 @@ def parse_comic_filename(rel_path: str) -> ParsedComicName:
     if m_fmt and stem.strip().upper() != m_fmt.group(1):
         fmt = _COMIC_FORMAT_LABELS[m_fmt.group(1).upper()]
         stem = _remove_span(stem, m_fmt.start(), m_fmt.end())
+
+    while True:
+        m_trail = _COMIC_TRAILING_TAG_RE.search(stem)
+        if not m_trail:
+            break
+        stem = stem[: m_trail.start()].strip()
 
     series = re.sub(r"\s+", " ", stem).strip(" -_.")
     if not series and len(p.parts) >= 2:
