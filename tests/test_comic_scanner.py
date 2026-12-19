@@ -5,7 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from metashelf.db.models import Item, Library
+from metashelf.db.models import Artwork, Item, Library
 from metashelf.db.session import (
     create_async_engine_with_wal,
     create_session_factory,
@@ -163,5 +163,47 @@ async def test_scan_comic_populates_pages_from_archive(tmp_path: Path) -> None:
             assert meta2.page_count == 99
             assert len(meta2.pages) == 1
             assert meta2.pages[0].types == [ComicPageType.FRONT_COVER]
+    finally:
+        await engine.dispose()
+
+
+async def test_scan_comic_extracts_first_page_cover_when_missing(tmp_path: Path) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    def png_bytes(w: int, h: int) -> bytes:
+        buf = BytesIO()
+        Image.new("RGB", (w, h), (10, 20, 30)).save(buf, format="PNG")
+        return buf.getvalue()
+
+    db_url = f"sqlite+aiosqlite:///{tmp_path / 'test3.db'}"
+    run_migrations(db_url)
+    engine = create_async_engine_with_wal(db_url)
+    session_factory = create_session_factory(engine)
+
+    comic_root = tmp_path / "comics3"
+    series_dir = comic_root / "Saga"
+    series_dir.mkdir(parents=True)
+    cbz_path = series_dir / "Saga #001 (2012).cbz"
+    with zipfile.ZipFile(cbz_path, "w") as zf:
+        zf.writestr("001.png", png_bytes(12, 18))
+        zf.writestr("002.png", png_bytes(20, 30))
+
+    try:
+        async with session_factory() as session:
+            lib = Library(name="Comics", type="comic", root_path=str(comic_root))
+            session.add(lib)
+            await session.commit()
+            await scan_comic_library(session, lib)
+
+            item = (await session.execute(select(Item))).scalar_one()
+            art = (await session.execute(select(Artwork))).scalar_one()
+            cover_path = cbz_path.with_suffix(".jpg")
+            assert cover_path.is_file()
+            assert art.item_id == item.id
+            assert art.type == "cover"
+            assert art.rel_path == "Saga/Saga #001 (2012).jpg"
+            assert (art.width, art.height) == (12, 18)
     finally:
         await engine.dispose()

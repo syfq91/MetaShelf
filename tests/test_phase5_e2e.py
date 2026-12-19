@@ -90,11 +90,15 @@ async def test_phase5_cbz_series_matched_to_comicvine_leaves_archives_untouched(
     app_settings = Settings(
         config_dir=tmp_path / "config",
         media_roots=str(comic_root),
-        comicvine_api_key="cv-key",
     )
     app = create_app(settings=app_settings)
 
     with TestClient(app) as client:
+        r_prefs = client.post("/settings/preferences", data={"comicvine_api_key": "cv-key"})
+        assert r_prefs.status_code == 200
+        r_settings = client.get("/settings")
+        assert "Comic Vine API Key (configured)" in r_settings.text
+
         r_lib = client.post(
             "/settings/libraries",
             data={"name": "Comics", "lib_type": "comic", "root_path": str(comic_root)},

@@ -12,7 +12,7 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from metashelf.db.models import Item, Library
+from metashelf.db.models import Artwork, Item, Library
 from metashelf.domain.models import (
     ArtworkType,
     ComicMetadata,
@@ -24,7 +24,9 @@ from metashelf.domain.models import (
 from metashelf.readers.comicinfo_xml import read_cbz_embedded_comicinfo, read_comicinfo_file
 from metashelf.scanner._common import ScanStats, is_unchanged, link_artwork_path, upsert_item
 from metashelf.scanner.parser import parse_comic_filename
+from metashelf.services.artwork_store import upsert_artwork
 from metashelf.services.fs import collect_files, path_exists, path_is_dir, resolve_path
+from metashelf.writers.comic_cover import extract_cbz_first_page_cover
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +128,40 @@ async def _load_comic_metadata(
     return meta, state
 
 
+async def _ensure_comic_cover(
+    session: AsyncSession,
+    item: Item,
+    root: Path,
+    cbz_path: Path,
+    cover_path: Path,
+    sidecar_xml: Path,
+) -> bool:
+    """Link a sidecar cover or extract the CBZ's first image page as cover."""
+    if await asyncio.to_thread(cover_path.is_file):
+        await link_artwork_path(
+            session,
+            item.id,
+            ArtworkType.COVER.value,
+            cover_path.relative_to(root).as_posix(),
+        )
+    else:
+        cover = await asyncio.to_thread(extract_cbz_first_page_cover, cbz_path, cover_path)
+        if cover is None:
+            return False
+        await upsert_artwork(
+            session,
+            item_id=item.id,
+            art_type=ArtworkType.COVER.value,
+            rel_path=cover.path.relative_to(root).as_posix(),
+            source_url=None,
+            width=cover.width,
+            height=cover.height,
+        )
+    if await asyncio.to_thread(sidecar_xml.is_file) and item.state == ItemState.MATCHED.value:
+        item.state = ItemState.COMPLETE.value
+    return True
+
+
 async def scan_comic_library(session: AsyncSession, library: Library) -> ScanStats:
     """Scan a comic library root for .cbz files incrementally."""
     root = await resolve_path(library.root_path)
@@ -137,6 +173,22 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
         (await session.execute(select(Item).where(Item.library_id == library.id))).scalars().all()
     )
     by_rel_path: dict[str, Item] = {item.rel_path: item for item in existing_rows}
+    cover_item_ids = (
+        set(
+            (
+                await session.execute(
+                    select(Artwork.item_id).where(
+                        Artwork.type == ArtworkType.COVER.value,
+                        Artwork.item_id.in_([item.id for item in existing_rows]),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if existing_rows
+        else set()
+    )
 
     cbz_files = await collect_files(
         root,
@@ -157,6 +209,16 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
             sidecar_mtime=xml_mtime,
         ):
             stats.skipped += 1
+            if existing is not None and existing.id not in cover_item_ids:
+                await _ensure_comic_cover(
+                    session,
+                    existing,
+                    root,
+                    cbz_path,
+                    cbz_path.with_suffix(".jpg"),
+                    sidecar_xml,
+                )
+                cover_item_ids.add(existing.id)
             continue
 
         parsed = parse_comic_filename(rel_path)
@@ -181,16 +243,10 @@ async def scan_comic_library(session: AsyncSession, library: Library) -> ScanSta
         else:
             stats.updated += 1
 
-        cover_path = cbz_path.with_suffix(".jpg")
-        if cover_path.is_file():
-            await link_artwork_path(
-                session,
-                item.id,
-                ArtworkType.COVER.value,
-                cover_path.relative_to(root).as_posix(),
-            )
-            if sidecar_xml.is_file() and item.state == ItemState.MATCHED.value:
-                item.state = ItemState.COMPLETE.value
+        await _ensure_comic_cover(
+            session, item, root, cbz_path, cbz_path.with_suffix(".jpg"), sidecar_xml
+        )
+        cover_item_ids.add(item.id)
 
     await session.commit()
     return stats

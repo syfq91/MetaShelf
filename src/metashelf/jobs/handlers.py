@@ -41,6 +41,7 @@ from metashelf.services.fs import resolve_path
 from metashelf.services.library_prefs import get_library_prefs
 from metashelf.services.paths import resolve_within_root
 from metashelf.services.settings_store import (
+    SETTING_COMICVINE_KEY,
     SETTING_FANART_KEY,
     SETTING_GOOGLE_BOOKS_KEY,
     SETTING_TMDB_KEY,
@@ -364,8 +365,9 @@ async def handle_auto_match(
         return
 
     if lib.type == "comic":
+        cv_key = await get_setting_value(session, SETTING_COMICVINE_KEY, settings.comicvine_api_key)
         cv = ComicVineProvider(
-            api_key=settings.comicvine_api_key,
+            api_key=cv_key,
             http_client=http_client,
             cache=cache,
         )

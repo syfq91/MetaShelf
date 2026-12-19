@@ -15,6 +15,7 @@ from metashelf.db.models import Setting
 SETTING_TMDB_KEY = "tmdb_api_key"
 SETTING_GOOGLE_BOOKS_KEY = "google_books_api_key"
 SETTING_FANART_KEY = "fanart_api_key"
+SETTING_COMICVINE_KEY = "comicvine_api_key"
 SETTING_LANGUAGE = "metadata_language"
 SETTING_MOVIE_NAMING = "movie_naming_scheme"
 
