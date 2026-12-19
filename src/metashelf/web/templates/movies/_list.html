@@ -7,10 +7,10 @@
   <div class="movie-folder-group">
     <div class="px-3 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5"
          data-folder-toggle
-         onclick="toggleMovieFolder('movie-folder-{{ group_id }}', this)">
+         onclick="toggleMovieFolder('movie-folder-{{ page }}-{{ group_id }}', this)">
       <button type="button"
               aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
-              aria-controls="movie-folder-{{ group_id }}"
+              aria-controls="movie-folder-{{ page }}-{{ group_id }}"
               aria-label="Toggle {{ group_name }}"
               class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75">
         {{ '▾' if ns.expanded else '▸' }}
@@ -21,7 +21,7 @@
       </div>
     </div>
 
-    <div id="movie-folder-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
+    <div id="movie-folder-{{ page }}-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
       {% for item in group_items %}
       {% set art = art_by_item.get(item.id, {}) %}
       <div class="pl-8 pr-3 py-2 hover:bg-base-200 cursor-pointer flex items-center justify-between gap-2 {% if selected_item and selected_item.id == item.id or selected_id == item.id %}bg-base-200 border-l-4 border-primary{% endif %}"

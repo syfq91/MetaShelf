@@ -60,3 +60,6 @@ async def test_index_pagination(
         assert f"{prefix} 051" in r2.text
         assert f"{prefix} 055" in r2.text
         assert "Loading more" not in r2.text
+        if route == "/comics":
+            assert "comic-folder-2-1" in r2.text
+            assert "comic-folder-1-1" not in r2.text

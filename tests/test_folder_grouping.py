@@ -18,9 +18,10 @@ class _FakeItem:
         self.rel_path = rel_path
 
 
-def test_folder_group_name_uses_immediate_parent() -> None:
+def test_folder_group_name_uses_top_level_folder() -> None:
     assert folder_group_name("Inception (2010)/Inception.mkv") == "Inception (2010)"
-    assert folder_group_name("Author/Series/Book 1.epub") == "Series"
+    assert folder_group_name("Author/Series/Book 1.epub") == "Author"
+    assert folder_group_name("Batman/Annual/Annual #1.cbz") == "Batman"
     assert folder_group_name("Loose Book.epub") == UNFILED
 
 
