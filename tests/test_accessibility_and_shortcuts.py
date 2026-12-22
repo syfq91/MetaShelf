@@ -19,7 +19,7 @@ def test_accessibility_shortcuts_empty_states_and_error_toasts(tmp_path: Path) -
         assert r.status_code == 200
         # Accessibility & ARIA
         assert 'aria-live="polite"' in r.text
-        assert 'role="listbox"' in r.text
+        assert 'aria-label="Movies list"' in r.text
         assert "Skip to main content" in r.text
         # Empty state
         assert "No movies found" in r.text
