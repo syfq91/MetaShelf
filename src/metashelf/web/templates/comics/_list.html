@@ -13,7 +13,7 @@
                   aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
                   aria-controls="comic-folder-{{ page }}-{{ group_id }}"
                   aria-label="Toggle {{ folder_name }}"
-                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
                   onclick="event.stopPropagation(); toggleTreeContainer('comic-folder-{{ page }}-{{ group_id }}', this)">
             {{ '▾' if ns.expanded else '▸' }}
           </button>
@@ -27,6 +27,8 @@
         <div id="comic-folder-{{ page }}-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
           {% for item, meta in issues %}
           <div data-tree-node
+               tabindex="0"
+               {% if selected_item and selected_item.id == item.id %}aria-current="true"{% endif %}
                class="pl-8 pr-3 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == item.id %}bg-primary text-primary-content font-medium{% endif %}"
                hx-get="{{ base_url }}/comics/{{ item.id }}"
                hx-target="#comic-detail-pane"

@@ -2,7 +2,7 @@
   <div class="modal-box max-w-2xl">
     <div class="flex items-center justify-between mb-3">
       <h3 class="font-bold text-lg">Match TV Show (TMDB)</h3>
-      <button type="button" class="btn btn-sm btn-circle btn-ghost"
+      <button type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Close modal"
               onclick="document.getElementById('modal-container').innerHTML=''">✕</button>
     </div>
 
@@ -14,8 +14,8 @@
           hx-target="#modal-container"
           hx-swap="innerHTML"
           class="flex gap-2 items-end mb-4">
-      <input type="text" name="title" value="{{ query_title }}" required class="input input-bordered input-sm flex-1" />
-      <input type="text" name="year" value="{{ query_year }}" class="input input-bordered input-sm w-24" />
+      <input type="text" name="title" value="{{ query_title }}" aria-label="TV show title" required class="input input-bordered input-sm flex-1" />
+      <input type="text" name="year" value="{{ query_year }}" aria-label="Year" class="input input-bordered input-sm w-24" />
       <button type="submit" class="btn btn-primary btn-sm">Search</button>
     </form>
 
@@ -36,7 +36,7 @@
         </form>
       </div>
       {% else %}
-      <p class="text-sm opacity-60">No TV shows found.</p>
+      <p class="text-sm opacity-60">No results found on TMDB. Try a different title or clear the year.</p>
       {% endfor %}
     </div>
     {% endif %}

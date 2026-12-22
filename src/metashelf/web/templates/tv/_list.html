@@ -6,6 +6,8 @@
       <div class="tv-show-group">
         <!-- Show Row -->
         <div data-tv-node
+             tabindex="0"
+             {% if selected_item and selected_item.id == s.id %}aria-current="true"{% endif %}
              class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == s.id %}bg-primary text-primary-content{% endif %}"
              hx-get="{{ base_url }}/tv/{{ s.id }}"
              hx-target="#tv-detail-pane"
@@ -16,7 +18,7 @@
                   aria-expanded="{{ 'true' if show_expanded else 'false' }}"
                   aria-controls="tv-show-children-{{ s.id }}"
                   aria-label="Toggle {{ s.title }}"
-                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
                   onclick="event.stopPropagation(); toggleTvContainer('tv-show-children-{{ s.id }}', this)">
             {{ '▾' if show_expanded else '▸' }}
           </button>
@@ -34,6 +36,8 @@
           <div>
             <!-- Season Row -->
             <div data-tv-node
+                 tabindex="0"
+                 {% if selected_item and selected_item.id == season.id %}aria-current="true"{% endif %}
                  class="pl-6 pr-2 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == season.id %}bg-primary text-primary-content{% endif %}"
                  hx-get="{{ base_url }}/tv/{{ season.id }}"
                  hx-target="#tv-detail-pane"
@@ -44,7 +48,7 @@
                       aria-expanded="{{ 'true' if season_expanded else 'false' }}"
                       aria-controls="tv-season-children-{{ season.id }}"
                       aria-label="Toggle {{ season.title }}"
-                      class="w-4 h-4 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
+                      class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
                       onclick="event.stopPropagation(); toggleTvContainer('tv-season-children-{{ season.id }}', this)">
                 {{ '▾' if season_expanded else '▸' }}
               </button>
@@ -57,6 +61,8 @@
               {% for ep in se.episodes %}
               {% set ep_item = ep.item %}
               <div data-tv-node
+                   tabindex="0"
+                   {% if selected_item and selected_item.id == ep_item.id %}aria-current="true"{% endif %}
                    class="pl-11 pr-3 py-1 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == ep_item.id %}bg-primary text-primary-content font-medium{% endif %}"
                    hx-get="{{ base_url }}/tv/{{ ep_item.id }}"
                    hx-target="#tv-detail-pane"

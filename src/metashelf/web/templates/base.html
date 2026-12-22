@@ -9,14 +9,24 @@
   <script src="{{ base_url }}/static/htmx.min.js" defer></script>
   <script>
     (function() {
-      const saved = localStorage.getItem("metashelf-theme") || "dark";
-      document.documentElement.setAttribute("data-theme", saved);
+      const saved = localStorage.getItem("metashelf-theme");
+      const preferred = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", saved || preferred);
     })();
+    function syncThemeButton() {
+      const btn = document.getElementById("theme-toggle-btn");
+      if (!btn) return;
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      btn.setAttribute("aria-pressed", current === "dark" ? "true" : "false");
+      btn.setAttribute("aria-label", "Switch to " + (current === "dark" ? "light" : "dark") + " theme");
+      btn.textContent = current === "dark" ? "Dark" : "Light";
+    }
     function toggleTheme() {
       const current = document.documentElement.getAttribute("data-theme") || "dark";
       const next = current === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem("metashelf-theme", next);
+      syncThemeButton();
     }
     function triggerDetailAction(selector) {
       var target = document.querySelector("#main-content " + selector);
@@ -24,9 +34,18 @@
         target.click();
       }
     }
+    function filterRows(selector, q) {
+      var needle = (q || "").trim().toLowerCase();
+      var els = document.querySelectorAll(selector);
+      for (var i = 0; i < els.length; i++) {
+        var hay = els[i].getAttribute("data-filter-text") || "";
+        els[i].style.display = (!needle || hay.indexOf(needle) !== -1) ? "" : "none";
+      }
+    }
   </script>
 </head>
 <body class="h-screen bg-base-200 text-base-content flex overflow-hidden">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-xs btn-primary">Skip to main content</a>
 
   <!-- Column 1: Left Category Rail (MediaElch-style) -->
   <aside class="w-20 sm:w-24 bg-base-300 border-r border-base-300 flex-shrink-0 flex flex-col justify-between py-2 select-none overflow-y-auto">
@@ -101,12 +120,13 @@
       <div class="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-x-auto">
         {% block toolbar_actions %}{% endblock %}
       </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:flex-nowrap flex-shrink-0">
         {% block toolbar_filter %}
-        <form action="{{ base_url }}/movies" method="get" class="hidden sm:flex">
+        <form action="{{ base_url }}/movies" method="get" class="flex flex-1 sm:flex-initial min-w-32">
           <input type="search" name="q" value="{{ global_query | default('') }}"
                  placeholder="Filter..."
-                 class="input input-xs input-bordered w-44 md:w-56" />
+                 aria-label="Filter library"
+                 class="input input-xs input-bordered w-full sm:w-44 md:w-56" />
         </form>
         {% endblock %}
         <a href="{{ base_url }}/jobs" class="btn btn-ghost btn-xs" id="job-indicator">
@@ -115,7 +135,7 @@
           <span class="badge badge-info badge-xs">{{ active_jobs_count }}</span>
           {% endif %}
         </a>
-        <button type="button" class="btn btn-ghost btn-xs" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">
+        <button type="button" id="theme-toggle-btn" class="btn btn-ghost btn-xs" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">
           Theme
         </button>
       </div>
@@ -123,7 +143,6 @@
 
     <!-- Main Workspace -->
     <main class="flex-1 flex flex-col min-h-0 {% block main_class %}overflow-auto p-4{% endblock %}" id="main-content" role="main" aria-label="Workspace">
-      <a href="#main-content" class="sr-only focus:not-sr-only btn btn-xs btn-primary mb-2">Skip to main content</a>
       <div id="toast-container" class="toast toast-end z-50" aria-live="polite" role="status"></div>
       {% block content %}{% endblock %}
     </main>
@@ -150,14 +169,34 @@
       document.body.addEventListener("htmx:responseError", function (evt) {
         var xhr = evt.detail && evt.detail.xhr;
         var status = xhr ? xhr.status : 0;
-        showToast("Request failed (" + (status || "network error") + ").", "error");
+        showToast("Request failed (" + (status || "network error") + "). Check server status and try again.", "error");
       });
 
       document.body.addEventListener("htmx:sendError", function () {
-        showToast("Network error while contacting MetaShelf.", "error");
+        showToast("Could not reach MetaShelf. Check your connection and try again.", "error");
+      });
+
+      var lastModalTrigger = null;
+      document.addEventListener("DOMContentLoaded", syncThemeButton);
+      document.body.addEventListener("htmx:beforeRequest", function (evt) {
+        if (evt.detail && evt.detail.target && evt.detail.target.id === "modal-container") {
+          lastModalTrigger = evt.detail.elt || document.activeElement;
+        }
       });
 
       document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          var modalContainer = document.getElementById("modal-container");
+          if (modalContainer && modalContainer.innerHTML.trim()) {
+            e.preventDefault();
+            modalContainer.innerHTML = "";
+            if (lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+              lastModalTrigger.focus();
+            }
+            lastModalTrigger = null;
+          }
+          return;
+        }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
           var saveBtn = document.querySelector('#main-content button[hx-post*="/save"], #main-content [data-save-btn]');
           if (saveBtn) {
@@ -167,7 +206,7 @@
           return;
         }
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          var rows = Array.prototype.slice.call(document.querySelectorAll("[data-movie-row]"));
+          var rows = Array.prototype.slice.call(document.querySelectorAll("[data-list-row], [data-movie-row], [data-tv-node], [data-tree-node]"));
           if (!rows.length) return;
           var active = document.activeElement;
           var idx = rows.indexOf(active);

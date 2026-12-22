@@ -2,7 +2,7 @@
   <div class="modal-box max-w-3xl">
     <div class="flex items-center justify-between mb-3">
       <h3 class="font-bold text-lg">Scrape Movie Metadata (TMDB)</h3>
-      <button type="button" class="btn btn-sm btn-circle btn-ghost"
+      <button type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Close modal"
               onclick="document.getElementById('modal-container').innerHTML=''">✕</button>
     </div>
 
@@ -15,12 +15,12 @@
           hx-swap="innerHTML"
           class="flex flex-wrap gap-2 items-end mb-4">
       <div class="form-control flex-1 min-w-48">
-        <label class="label py-1"><span class="label-text text-xs">Title</span></label>
-        <input type="text" name="title" value="{{ query_title }}" required class="input input-bordered input-sm" />
+        <label class="label py-1" for="movie-scrape-title"><span class="label-text text-xs">Title</span></label>
+        <input id="movie-scrape-title" type="text" name="title" value="{{ query_title }}" required class="input input-bordered input-sm" />
       </div>
       <div class="form-control w-24">
-        <label class="label py-1"><span class="label-text text-xs">Year</span></label>
-        <input type="text" name="year" value="{{ query_year }}" class="input input-bordered input-sm" />
+        <label class="label py-1" for="movie-scrape-year"><span class="label-text text-xs">Year</span></label>
+        <input id="movie-scrape-year" type="text" name="year" value="{{ query_year }}" class="input input-bordered input-sm" />
       </div>
       <button type="submit" class="btn btn-primary btn-sm">Search</button>
     </form>
@@ -68,7 +68,7 @@
         </button>
       </div>
       {% else %}
-      <p class="text-sm opacity-60">No results found on TMDB.</p>
+      <p class="text-sm opacity-60">No results found on TMDB. Try a different title or clear the year.</p>
       {% endfor %}
     </div>
     {% endif %}

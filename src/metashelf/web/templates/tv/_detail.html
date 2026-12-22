@@ -55,25 +55,25 @@
           class="space-y-3">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">Title</label>
-          <input type="text" name="title" value="{{ show_meta.title }}" placeholder="Title" class="input input-bordered input-sm w-full" />
+          <label class="text-xs opacity-70" for="tv-show-title">Title</label>
+          <input id="tv-show-title" type="text" name="title" value="{{ show_meta.title }}" class="input input-bordered input-sm w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">Year</label>
-          <input type="text" name="year" value="{{ show_meta.year or '' }}" placeholder="Year" class="input input-bordered input-sm w-full" />
+          <label class="text-xs opacity-70" for="tv-show-year">Year</label>
+          <input id="tv-show-year" type="text" name="year" value="{{ show_meta.year or '' }}" class="input input-bordered input-sm w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">Status</label>
-          <input type="text" name="status_val" value="{{ show_meta.status }}" placeholder="Status" class="input input-bordered input-sm w-full" />
+          <label class="text-xs opacity-70" for="tv-show-status">Status</label>
+          <input id="tv-show-status" type="text" name="status_val" value="{{ show_meta.status }}" class="input input-bordered input-sm w-full" />
         </div>
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs opacity-70">Genres</label>
-        <input type="text" name="genres" value="{{ show_meta.genres | join(', ') }}" placeholder="Genres" class="input input-bordered input-sm w-full" />
+        <label class="text-xs opacity-70" for="tv-show-genres">Genres</label>
+        <input id="tv-show-genres" type="text" name="genres" value="{{ show_meta.genres | join(', ') }}" class="input input-bordered input-sm w-full" />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs opacity-70">Overview</label>
-        <textarea name="plot" rows="6" class="textarea textarea-bordered textarea-sm w-full">{{ show_meta.plot }}</textarea>
+        <label class="text-xs opacity-70" for="tv-show-plot">Overview</label>
+        <textarea id="tv-show-plot" name="plot" rows="6" class="textarea textarea-bordered textarea-sm w-full">{{ show_meta.plot }}</textarea>
       </div>
       <button type="submit" class="btn btn-primary btn-sm">Apply Edits</button>
     </form>
@@ -89,31 +89,31 @@
           class="space-y-3">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">Name</label>
-          <input type="text" name="title" value="{{ ep_meta.title }}" placeholder="Episode Title" class="input input-bordered input-sm w-full" />
+          <label class="text-xs opacity-70" for="tv-ep-title">Name</label>
+          <input id="tv-ep-title" type="text" name="title" value="{{ ep_meta.title }}" placeholder="Episode Title" class="input input-bordered input-sm w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">First Aired</label>
-          <input type="text" name="aired" value="{{ ep_meta.aired }}" placeholder="Aired (YYYY-MM-DD)" class="input input-bordered input-sm w-full" />
+          <label class="text-xs opacity-70" for="tv-ep-aired">First Aired</label>
+          <input id="tv-ep-aired" type="text" name="aired" value="{{ ep_meta.aired }}" placeholder="Aired (YYYY-MM-DD)" class="input input-bordered input-sm w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs opacity-70">Show Title</label>
-          <input type="text" value="{{ show_item.title }}" readonly class="input input-bordered input-sm w-full opacity-70" />
+          <label class="text-xs opacity-70" for="tv-ep-show">Show Title</label>
+          <input id="tv-ep-show" type="text" value="{{ show_item.title }}" readonly class="input input-bordered input-sm w-full opacity-70" />
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div class="flex flex-col gap-1">
-            <label class="text-xs opacity-70">Season</label>
-            <input type="text" value="{{ ep_meta.season }}" readonly class="input input-bordered input-sm w-full opacity-70" />
+            <label class="text-xs opacity-70" for="tv-ep-season">Season</label>
+            <input id="tv-ep-season" type="text" value="{{ ep_meta.season }}" readonly class="input input-bordered input-sm w-full opacity-70" />
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-xs opacity-70">Episode</label>
-            <input type="text" value="{{ ep_meta.episode }}" readonly class="input input-bordered input-sm w-full opacity-70" />
+            <label class="text-xs opacity-70" for="tv-ep-number">Episode</label>
+            <input id="tv-ep-number" type="text" value="{{ ep_meta.episode }}" readonly class="input input-bordered input-sm w-full opacity-70" />
           </div>
         </div>
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs opacity-70">Overview</label>
-        <textarea name="plot" rows="6" class="textarea textarea-bordered textarea-sm w-full">{{ ep_meta.plot }}</textarea>
+        <label class="text-xs opacity-70" for="tv-ep-plot">Overview</label>
+        <textarea id="tv-ep-plot" name="plot" rows="6" class="textarea textarea-bordered textarea-sm w-full">{{ ep_meta.plot }}</textarea>
       </div>
       <button type="submit" class="btn btn-primary btn-sm">Apply Edits</button>
     </form>
@@ -127,7 +127,7 @@
       <div class="text-xs font-semibold opacity-70">Thumbnail</div>
       <div class="w-full aspect-video bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
         {% if 'thumb' in art_map %}
-        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/thumb" alt="Thumb" class="w-full h-full object-cover" />
+        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/thumb" alt="Thumb" decoding="async" class="w-full h-full object-cover" />
         {% else %}
         <span class="text-xs opacity-40">No Thumb</span>
         {% endif %}
@@ -138,7 +138,7 @@
       <div class="text-xs font-semibold opacity-70">{% if season_meta %}Season Poster{% else %}Poster{% endif %}</div>
       <div class="w-full aspect-[2/3] bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
         {% if 'poster' in art_map %}
-        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/poster" alt="Poster" class="w-full h-full object-cover" />
+        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/poster" alt="Poster" decoding="async" class="w-full h-full object-cover" />
         {% else %}
         <span class="text-xs opacity-40">No Poster</span>
         {% endif %}
@@ -148,7 +148,7 @@
     <div class="space-y-1.5">
       <div class="text-xs font-semibold opacity-70">Fanart</div>
       <div class="w-full aspect-video bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
-        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/fanart" alt="Fanart" class="w-full h-full object-cover" />
+        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/fanart" alt="Fanart" loading="lazy" decoding="async" class="w-full h-full object-cover" />
       </div>
     </div>
     {% endif %}
@@ -156,7 +156,7 @@
     <div class="space-y-1.5">
       <div class="text-xs font-semibold opacity-70">Banner</div>
       <div class="w-full bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
-        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/banner" alt="Banner" class="w-full h-auto object-cover" />
+        <img src="{{ base_url }}/tv/{{ item.id }}/artwork/banner" alt="Banner" loading="lazy" decoding="async" class="w-full h-auto object-cover" />
       </div>
     </div>
     {% endif %}

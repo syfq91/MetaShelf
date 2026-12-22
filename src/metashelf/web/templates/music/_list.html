@@ -6,6 +6,8 @@
       <div data-filter-text="{{ a.title | lower }}">
         <!-- Artist Row -->
         <div data-tree-node
+             tabindex="0"
+             {% if selected_item and selected_item.id == a.id %}aria-current="true"{% endif %}
              class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == a.id %}bg-primary text-primary-content{% endif %}"
              hx-get="{{ base_url }}/music/{{ a.id }}"
              hx-target="#music-detail-pane"
@@ -16,7 +18,7 @@
                   aria-expanded="{{ 'true' if artist_expanded else 'false' }}"
                   aria-controls="music-artist-children-{{ a.id }}"
                   aria-label="Toggle {{ a.title }}"
-                  class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
                   onclick="event.stopPropagation(); toggleTreeContainer('music-artist-children-{{ a.id }}', this)">
             {{ '▾' if artist_expanded else '▸' }}
           </button>
@@ -34,6 +36,8 @@
           <div>
             <!-- Album Row -->
             <div data-tree-node
+                 tabindex="0"
+                 {% if selected_item and selected_item.id == alb.id %}aria-current="true"{% endif %}
                  class="pl-6 pr-2 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-1.5 {% if selected_item and selected_item.id == alb.id %}bg-primary text-primary-content{% endif %}"
                  hx-get="{{ base_url }}/music/{{ alb.id }}"
                  hx-target="#music-detail-pane"
@@ -44,7 +48,7 @@
                       aria-expanded="{{ 'true' if alb_expanded else 'false' }}"
                       aria-controls="music-album-children-{{ alb.id }}"
                       aria-label="Toggle {{ alb.title }}"
-                      class="w-4 h-4 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
+                      class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-[11px] flex-shrink-0 opacity-75"
                       onclick="event.stopPropagation(); toggleTreeContainer('music-album-children-{{ alb.id }}', this)">
                 {{ '▾' if alb_expanded else '▸' }}
               </button>
@@ -57,6 +61,8 @@
               {% for tr in alb_entry.tracks %}
               {% set tr_item = tr.item %}
               <div data-tree-node
+                   tabindex="0"
+                   {% if selected_item and selected_item.id == tr_item.id %}aria-current="true"{% endif %}
                    class="pl-11 pr-3 py-1 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == tr_item.id %}bg-primary text-primary-content font-medium{% endif %}"
                    hx-get="{{ base_url }}/music/{{ tr_item.id }}"
                    hx-target="#music-detail-pane"

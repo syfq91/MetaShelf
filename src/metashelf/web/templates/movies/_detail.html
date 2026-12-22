@@ -81,7 +81,7 @@
       <div class="text-xs font-semibold opacity-70">Poster</div>
       <div class="w-full aspect-[2/3] bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
         {% if 'poster' in art_map %}
-        <img src="{{ base_url }}/movies/{{ item.id }}/artwork/poster" alt="Poster" class="w-full h-full object-cover" />
+        <img src="{{ base_url }}/movies/{{ item.id }}/artwork/poster" alt="Poster" decoding="async" class="w-full h-full object-cover" />
         {% else %}
         <span class="text-xs opacity-40">No Poster</span>
         {% endif %}
@@ -91,7 +91,7 @@
     <div class="space-y-1.5">
       <div class="text-xs font-semibold opacity-70">Fanart</div>
       <div class="w-full aspect-video bg-base-200 rounded-box overflow-hidden border border-base-300 flex items-center justify-center">
-        <img src="{{ base_url }}/movies/{{ item.id }}/artwork/fanart" alt="Fanart" class="w-full h-full object-cover" />
+        <img src="{{ base_url }}/movies/{{ item.id }}/artwork/fanart" alt="Fanart" loading="lazy" decoding="async" class="w-full h-full object-cover" />
       </div>
     </div>
     {% endif %}

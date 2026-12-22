@@ -12,7 +12,7 @@
               aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
               aria-controls="movie-folder-{{ page }}-{{ group_id }}"
               aria-label="Toggle {{ group_name }}"
-              class="w-5 h-5 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75">
+              class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75">
         {{ '▾' if ns.expanded else '▸' }}
       </button>
       <div class="min-w-0 flex-1">
@@ -26,7 +26,9 @@
       {% set art = art_by_item.get(item.id, {}) %}
       <div class="pl-8 pr-3 py-2 hover:bg-base-200 cursor-pointer flex items-center justify-between gap-2 {% if selected_item and selected_item.id == item.id or selected_id == item.id %}bg-base-200 border-l-4 border-primary{% endif %}"
            data-movie-row
+           data-list-row
            tabindex="0"
+           {% if selected_item and selected_item.id == item.id or selected_id == item.id %}aria-current="true"{% endif %}
            hx-get="{{ base_url }}/movies/{{ item.id }}"
            hx-target="#movie-detail-pane"
            hx-swap="innerHTML">

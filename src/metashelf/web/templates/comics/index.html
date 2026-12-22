@@ -14,10 +14,11 @@
 {% endblock %}
 
 {% block toolbar_filter %}
-<form action="{{ base_url }}/comics" method="get" class="hidden sm:flex" onsubmit="return false;">
+<form action="{{ base_url }}/comics" method="get" class="flex flex-1 sm:flex-initial min-w-32" onsubmit="return false;">
   <input type="search" placeholder="Filter comics..."
+         aria-label="Filter comics"
          oninput="filterRows('#comic-list-pane [data-filter-text]', this.value)"
-         class="input input-xs input-bordered w-44 md:w-56" />
+         class="input input-xs input-bordered w-full sm:w-44 md:w-56" />
 </form>
 {% endblock %}
 
@@ -65,14 +66,6 @@
     }
     if (node) {
       node.classList.add("bg-primary", "text-primary-content");
-    }
-  }
-  function filterRows(selector, q) {
-    var needle = (q || "").trim().toLowerCase();
-    var els = document.querySelectorAll(selector);
-    for (var i = 0; i < els.length; i++) {
-      var hay = els[i].getAttribute("data-filter-text") || "";
-      els[i].style.display = (!needle || hay.indexOf(needle) !== -1) ? "" : "none";
     }
   }
 </script>

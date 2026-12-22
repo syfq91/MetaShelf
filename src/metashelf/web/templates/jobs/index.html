@@ -12,6 +12,10 @@
     </button>
   </div>
 
+  <div id="jobs-stream-status" class="text-xs opacity-70 hidden" role="status" aria-live="polite">
+    Live updates paused; use Refresh to check job status.
+  </div>
+
   <div id="jobs-table-container"
        hx-get="{{ base_url }}/jobs/table"
        hx-trigger="jobs-updated from:body"
@@ -22,9 +26,21 @@
 
 <script>
   (function() {
-    const src = new EventSource("{{ base_url }}/jobs/stream");
+    var statusEl = document.getElementById("jobs-stream-status");
+    if (!window.EventSource) {
+      if (statusEl) statusEl.classList.remove("hidden");
+      return;
+    }
+    var src = new EventSource("{{ base_url }}/jobs/stream");
     src.addEventListener("jobs", function() {
+      if (statusEl) statusEl.classList.add("hidden");
       document.body.dispatchEvent(new CustomEvent("jobs-updated"));
+    });
+    src.onerror = function() {
+      if (statusEl) statusEl.classList.remove("hidden");
+    };
+    window.addEventListener("pagehide", function() {
+      src.close();
     });
   })();
 </script>

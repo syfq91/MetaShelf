@@ -18,10 +18,11 @@
 {% endblock %}
 
 {% block toolbar_filter %}
-<form action="{{ base_url }}/tv" method="get" class="hidden sm:flex">
+<form action="{{ base_url }}/tv" method="get" class="flex flex-1 sm:flex-initial min-w-32">
   <input type="search" name="q" value="{{ q | default('') }}"
          placeholder="Filter shows..."
-         class="input input-xs input-bordered w-44 md:w-56" />
+         aria-label="Filter TV shows"
+         class="input input-xs input-bordered w-full sm:w-44 md:w-56" />
 </form>
 {% endblock %}
 

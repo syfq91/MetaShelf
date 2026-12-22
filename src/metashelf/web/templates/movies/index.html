@@ -18,12 +18,13 @@
 {% endblock %}
 
 {% block toolbar_filter %}
-<form action="{{ base_url }}/movies" method="get" class="hidden sm:flex">
+<form action="{{ base_url }}/movies" method="get" class="flex flex-1 sm:flex-initial min-w-32">
   <input type="hidden" name="flt" value="{{ flt }}" />
   <input type="hidden" name="sort" value="{{ sort }}" />
   <input type="search" name="q" value="{{ q | default('') }}"
          placeholder="Filter movies..."
-         class="input input-xs input-bordered w-44 md:w-56" />
+         aria-label="Filter movies"
+         class="input input-xs input-bordered w-full sm:w-44 md:w-56" />
 </form>
 {% endblock %}
 
@@ -54,7 +55,7 @@
     </div>
 
     <form id="batch-movies-form" class="flex-1 flex flex-col min-h-0">
-      <div class="flex-1 overflow-y-auto divide-y divide-base-200" id="movie-list-pane" role="listbox" aria-label="Movies list">
+      <div class="flex-1 overflow-y-auto divide-y divide-base-200" id="movie-list-pane" aria-label="Movies list">
         {% include "movies/_list.html" %}
       </div>
       <div class="p-2 border-t border-base-300 bg-base-100 flex items-center justify-between gap-1 text-xs">
