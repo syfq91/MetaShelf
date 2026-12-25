@@ -128,6 +128,20 @@ async def _load_comic_metadata(
     return meta, state
 
 
+def _find_sidecar_cover(cbz_path: Path, cover_path: Path) -> Path | None:
+    """Return an existing sidecar cover (``<name>.jpg`` or ``<name>-poster.*``), or None."""
+    candidates = (
+        cover_path,
+        cbz_path.with_name(f"{cbz_path.stem}-poster.jpg"),
+        cbz_path.with_name(f"{cbz_path.stem}-poster.jpeg"),
+        cbz_path.with_name(f"{cbz_path.stem}-poster.png"),
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 async def _ensure_comic_cover(
     session: AsyncSession,
     item: Item,
@@ -137,12 +151,13 @@ async def _ensure_comic_cover(
     sidecar_xml: Path,
 ) -> bool:
     """Link a sidecar cover or extract the CBZ's first image page as cover."""
-    if await asyncio.to_thread(cover_path.is_file):
+    existing_cover = await asyncio.to_thread(_find_sidecar_cover, cbz_path, cover_path)
+    if existing_cover is not None:
         await link_artwork_path(
             session,
             item.id,
             ArtworkType.COVER.value,
-            cover_path.relative_to(root).as_posix(),
+            existing_cover.relative_to(root).as_posix(),
         )
     else:
         cover = await asyncio.to_thread(extract_cbz_first_page_cover, cbz_path, cover_path)
