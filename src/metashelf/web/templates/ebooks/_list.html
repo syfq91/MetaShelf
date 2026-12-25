@@ -6,21 +6,25 @@
       {% endfor %}
       <div data-filter-text="{{ folder_name | lower }} {% for b, _ in books %}{{ b.title | lower }} {% endfor %}">
         <!-- Folder Title Row -->
-        <div class="px-2 py-2 hover:bg-base-200 cursor-pointer flex items-center gap-1.5"
-             onclick="toggleTreeContainer('ebook-group-{{ page }}-{{ group_id }}', document.getElementById('ebook-group-toggle-{{ page }}-{{ group_id }}'))">
+        <div class="px-2 py-2 hover:bg-base-200 flex items-center gap-1.5">
           <button type="button"
                   id="ebook-group-toggle-{{ page }}-{{ group_id }}"
                   aria-expanded="{{ 'true' if ns.expanded else 'false' }}"
                   aria-controls="ebook-group-{{ page }}-{{ group_id }}"
                   aria-label="Toggle {{ folder_name }}"
-                  class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75"
+                  class="w-6 h-6 flex items-center justify-center rounded hover:bg-base-300/50 text-xs flex-shrink-0 opacity-75 cursor-pointer"
                   onclick="event.stopPropagation(); toggleTreeContainer('ebook-group-{{ page }}-{{ group_id }}', this)">
             {{ '▾' if ns.expanded else '▸' }}
           </button>
-          <div class="min-w-0 flex-1">
-            <div class="font-semibold text-sm truncate">{{ folder_name }}</div>
+          <button type="button"
+                  class="min-w-0 flex-1 text-left cursor-pointer"
+                  title="Bulk edit {{ folder_name }}"
+                  hx-get="{{ base_url }}/ebooks/bulk?folder={{ folder_name | urlencode }}"
+                  hx-target="#ebook-detail-pane"
+                  hx-swap="innerHTML">
+            <div class="font-semibold text-sm truncate hover:underline">{{ folder_name }}</div>
             <div class="text-xs opacity-70">{{ books | length }} {{ 'book' if books | length == 1 else 'books' }}</div>
-          </div>
+          </button>
         </div>
 
         <!-- Books under Folder -->

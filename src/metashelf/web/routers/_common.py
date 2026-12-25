@@ -1,5 +1,6 @@
 """Shared helpers for media library routers (movies/TV/music/ebooks/comics)."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +14,136 @@ from metashelf.db.models import Artwork, Item, Library
 from metashelf.services.grouping import folder_group_name
 from metashelf.services.paths import PathTraversalError, resolve_within_root
 
+VARIES_SENTINEL = "__VARIES__"
+CUSTOM_SENTINEL = "__CUSTOM__"
+
+
+@dataclass(frozen=True)
+class BulkFieldSpec:
+    """Editable field definition for folder-level bulk editing."""
+
+    name: str
+    label: str
+    kind: str = "text"  # "text" | "textarea" | "int" | "csv"
+    wide: bool = False
+
 
 def split_csv(raw: str) -> list[str]:
     """Split a comma-separated form value into trimmed non-empty parts."""
     return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def _format_meta_field(meta: BaseModel, spec: BulkFieldSpec) -> str:
+    raw = getattr(meta, spec.name, None)
+    if spec.kind == "csv":
+        return ", ".join(raw) if isinstance(raw, list) else ""
+    if spec.kind == "int":
+        return "" if raw is None else str(raw)
+    return "" if raw is None else str(raw)
+
+
+def _preview_label(value: str, count: int, item_label: str) -> str:
+    if value == "":
+        text = "(empty)"
+    else:
+        single_line = " ".join(value.split())
+        text = single_line if len(single_line) <= 72 else f"{single_line[:69]}..."
+    if count == 1:
+        return f"{text} — {item_label}"
+    return f"{text} ({count} items)"
+
+
+async def load_folder_items(
+    session: AsyncSession,
+    kind: str,
+    folder_name: str,
+    *,
+    order_by_rel_path: bool = False,
+) -> list[Item]:
+    """Return all items of ``kind`` belonging to top-level ``folder_name``."""
+    order_col = Item.rel_path.asc() if order_by_rel_path else Item.title.asc()
+    rows = (
+        (await session.execute(select(Item).where(Item.kind == kind).order_by(order_col)))
+        .scalars()
+        .all()
+    )
+    return [item for item in rows if folder_group_name(item.rel_path) == folder_name]
+
+
+def build_bulk_fields[MetaT: BaseModel](
+    items: list[Item],
+    meta_type: type[MetaT],
+    specs: tuple[BulkFieldSpec, ...],
+) -> list[dict[str, Any]]:
+    """Compute uniform vs ``*varies*`` state and dropdown options for each field."""
+    parsed = [(item, meta_type.model_validate_json(item.metadata_json or "{}")) for item in items]
+    fields: list[dict[str, Any]] = []
+    for spec in specs:
+        counts: dict[str, int] = {}
+        first_label: dict[str, str] = {}
+        for item, meta in parsed:
+            val = _format_meta_field(meta, spec)
+            counts[val] = counts.get(val, 0) + 1
+            if val not in first_label:
+                first_label[val] = item.title or Path(item.rel_path).stem
+
+        if len(counts) <= 1:
+            uniform_val = next(iter(counts), "")
+            fields.append(
+                {
+                    "name": spec.name,
+                    "label": spec.label,
+                    "kind": spec.kind,
+                    "wide": spec.wide,
+                    "varies": False,
+                    "value": uniform_val,
+                    "options": [],
+                }
+            )
+        else:
+            options = [
+                {
+                    "value": val,
+                    "label": _preview_label(val, count, first_label[val]),
+                }
+                for val, count in counts.items()
+            ]
+            fields.append(
+                {
+                    "name": spec.name,
+                    "label": spec.label,
+                    "kind": spec.kind,
+                    "wide": spec.wide,
+                    "varies": True,
+                    "value": "",
+                    "options": options,
+                }
+            )
+    return fields
+
+
+def resolve_bulk_updates(
+    form_data: Any,
+    specs: tuple[BulkFieldSpec, ...],
+) -> dict[str, Any]:
+    """Extract only fields the user changed away from ``*varies*``."""
+    updates: dict[str, Any] = {}
+    for spec in specs:
+        if spec.name not in form_data:
+            continue
+        raw = str(form_data.get(spec.name) or "")
+        if raw == VARIES_SENTINEL:
+            continue
+        if raw == CUSTOM_SENTINEL:
+            raw = str(form_data.get(f"{spec.name}__custom") or "")
+        raw = raw.strip()
+        if spec.kind == "csv":
+            updates[spec.name] = split_csv(raw)
+        elif spec.kind == "int":
+            updates[spec.name] = int(raw) if raw.isdigit() else None
+        else:
+            updates[spec.name] = raw
+    return updates
 
 
 async def detail_context[MetaT: BaseModel](

@@ -19,7 +19,15 @@ from metashelf.services.googlebooks_scrape import (
 )
 from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
-from metashelf.web.routers._common import detail_context, group_by_folder, serve_artwork
+from metashelf.web.routers._common import (
+    BulkFieldSpec,
+    build_bulk_fields,
+    detail_context,
+    group_by_folder,
+    load_folder_items,
+    resolve_bulk_updates,
+    serve_artwork,
+)
 from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.comicinfo_xml import write_comicinfo_xml
@@ -28,6 +36,53 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/comics", tags=["comics"])
 
 PAGE_SIZE = 50
+
+COMIC_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
+    BulkFieldSpec("series", "Series"),
+    BulkFieldSpec("title", "Title"),
+    BulkFieldSpec("number", "Number"),
+    BulkFieldSpec("volume", "Volume", kind="int"),
+    BulkFieldSpec("year", "Year", kind="int"),
+    BulkFieldSpec("month", "Month", kind="int"),
+    BulkFieldSpec("day", "Day", kind="int"),
+    BulkFieldSpec("count", "Count", kind="int"),
+    BulkFieldSpec("publisher", "Publisher"),
+    BulkFieldSpec("imprint", "Imprint"),
+    BulkFieldSpec("writers", "Writers (comma-separated)", kind="csv"),
+    BulkFieldSpec("artists", "Artists (comma-separated)", kind="csv"),
+    BulkFieldSpec("characters", "Characters (comma-separated)", kind="csv"),
+    BulkFieldSpec("teams", "Teams (comma-separated)", kind="csv"),
+    BulkFieldSpec("locations", "Locations (comma-separated)", kind="csv"),
+    BulkFieldSpec("story_arc", "Story Arc"),
+    BulkFieldSpec("series_group", "Series Group"),
+    BulkFieldSpec("language_iso", "Language (ISO)"),
+    BulkFieldSpec("format", "Format"),
+    BulkFieldSpec("summary", "Summary", kind="textarea", wide=True),
+    BulkFieldSpec("notes", "Notes", kind="textarea", wide=True),
+)
+
+
+def _comic_bulk_context(
+    request: Request,
+    folder_name: str,
+    items: list[Item],
+    toast: str | None = None,
+) -> dict[str, object]:
+    base = request.app.state.settings.base_url.rstrip("/")
+    return {
+        "folder_name": folder_name,
+        "items": items,
+        "dirty_count": sum(1 for it in items if it.state == ItemState.DIRTY.value),
+        "fields": build_bulk_fields(items, ComicMetadata, COMIC_BULK_FIELDS),
+        "item_unit_singular": "issue",
+        "item_unit_plural": "issues",
+        "edit_url": f"{base}/comics/bulk/edit",
+        "save_url": f"{base}/comics/bulk/save",
+        "save_button_label": "Save All ComicInfo XML",
+        "item_url_prefix": f"{base}/comics",
+        "target_pane": "#comic-detail-pane",
+        "toast": toast,
+    }
 
 
 @router.get("", response_class=HTMLResponse)
@@ -114,6 +169,128 @@ async def comics_list_fragment(
             "selected_item": selected_item,
             **detail_ctx,
         },
+    )
+
+
+@router.get("/bulk", response_class=HTMLResponse)
+async def comic_bulk_form(
+    request: Request,
+    session: DbSession,
+    folder: Annotated[str, Query()],
+) -> HTMLResponse:
+    """Render bulk edit form for all comics in a top-level folder."""
+    items = await load_folder_items(session, ItemKind.COMIC.value, folder, order_by_rel_path=True)
+    if not items:
+        raise HTTPException(status_code=404, detail="Comic folder not found")
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _comic_bulk_context(request, folder, items),
+    )
+
+
+@router.post("/bulk/edit", response_class=HTMLResponse)
+async def comic_bulk_edit(
+    request: Request,
+    session: DbSession,
+) -> HTMLResponse:
+    """Apply non-``*varies*`` field edits across all comics in a folder."""
+    form = await request.form()
+    folder = str(form.get("folder") or "")
+    items = await load_folder_items(session, ItemKind.COMIC.value, folder, order_by_rel_path=True)
+    if not items:
+        raise HTTPException(status_code=404, detail="Comic folder not found")
+
+    updates = resolve_bulk_updates(form, COMIC_BULK_FIELDS)
+    updated_count = 0
+    for item in items:
+        meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
+        changed = False
+        for field_name, new_val in updates.items():
+            if getattr(meta, field_name) != new_val:
+                setattr(meta, field_name, new_val)
+                if field_name == "artists":
+                    meta.pencillers = new_val
+                changed = True
+        if changed:
+            item.title = meta.title or f"{meta.series} #{meta.number}".strip()
+            item.year = meta.year
+            item.metadata_json = meta.model_dump_json()
+            item.state = ItemState.DIRTY.value
+            updated_count += 1
+    if updated_count:
+        await session.commit()
+
+    toast = (
+        f"Staged changes on {updated_count} of {len(items)} comics (dirty)."
+        if updated_count
+        else "No changes to apply."
+    )
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _comic_bulk_context(request, folder, items, toast=toast),
+    )
+
+
+@router.post("/bulk/save", response_class=HTMLResponse)
+async def comic_bulk_save(
+    request: Request,
+    session: DbSession,
+    folder: Annotated[str, Form()],
+) -> HTMLResponse:
+    """Write ComicInfo XML sidecars for all comics in a folder."""
+    items = await load_folder_items(session, ItemKind.COMIC.value, folder, order_by_rel_path=True)
+    if not items:
+        raise HTTPException(status_code=404, detail="Comic folder not found")
+
+    libs: dict[int, Library] = {}
+    cover_ids = set(
+        (
+            await session.execute(
+                select(Artwork.item_id).where(
+                    Artwork.type == ArtworkType.COVER.value,
+                    Artwork.item_id.in_([it.id for it in items]),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    saved_count = 0
+    for item in items:
+        library = libs.get(item.library_id)
+        if library is None:
+            library = await session.get(Library, item.library_id)
+            if library is None:
+                continue
+            libs[item.library_id] = library
+        root = await resolve_path(library.root_path)
+        cbz_path = resolve_within_root(item.rel_path, root)
+        xml_path = cbz_path.with_suffix(".xml")
+        unknown = None
+        if xml_path.is_file():
+            try:
+                unknown = read_comicinfo_file(xml_path).unknown_elements
+            except Exception:
+                logger.warning("Failed to read existing ComicInfo.xml", exc_info=True)
+                unknown = None
+        meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
+        write_comicinfo_xml(xml_path, meta, unknown_elements=unknown)
+        item.sidecar_mtime = xml_path.stat().st_mtime
+        item.state = ItemState.COMPLETE.value if item.id in cover_ids else ItemState.MATCHED.value
+        saved_count += 1
+    await session.commit()
+
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _comic_bulk_context(
+            request,
+            folder,
+            items,
+            toast=f"Saved {saved_count} ComicInfo XML sidecars to disk.",
+        ),
     )
 
 

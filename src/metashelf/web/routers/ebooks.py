@@ -19,7 +19,15 @@ from metashelf.services.googlebooks_scrape import (
 )
 from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
-from metashelf.web.routers._common import detail_context, group_by_folder, serve_artwork
+from metashelf.web.routers._common import (
+    BulkFieldSpec,
+    build_bulk_fields,
+    detail_context,
+    group_by_folder,
+    load_folder_items,
+    resolve_bulk_updates,
+    serve_artwork,
+)
 from metashelf.web.routers._common import split_csv as _split_csv
 from metashelf.web.templating import get_nav_context, render_template
 from metashelf.writers.opf_ebook import write_opf
@@ -28,6 +36,41 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ebooks", tags=["ebooks"])
 
 PAGE_SIZE = 50
+
+EBOOK_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
+    BulkFieldSpec("title", "Title"),
+    BulkFieldSpec("authors", "Authors (comma-separated)", kind="csv"),
+    BulkFieldSpec("series", "Series"),
+    BulkFieldSpec("series_index", "Series Index"),
+    BulkFieldSpec("isbn", "ISBN"),
+    BulkFieldSpec("publisher", "Publisher"),
+    BulkFieldSpec("published_date", "Published Date"),
+    BulkFieldSpec("subjects", "Subjects / Tags (comma-separated)", kind="csv", wide=True),
+    BulkFieldSpec("description", "Description", kind="textarea", wide=True),
+)
+
+
+def _ebook_bulk_context(
+    request: Request,
+    folder_name: str,
+    items: list[Item],
+    toast: str | None = None,
+) -> dict[str, object]:
+    base = request.app.state.settings.base_url.rstrip("/")
+    return {
+        "folder_name": folder_name,
+        "items": items,
+        "dirty_count": sum(1 for it in items if it.state == ItemState.DIRTY.value),
+        "fields": build_bulk_fields(items, EbookMetadata, EBOOK_BULK_FIELDS),
+        "item_unit_singular": "book",
+        "item_unit_plural": "books",
+        "edit_url": f"{base}/ebooks/bulk/edit",
+        "save_url": f"{base}/ebooks/bulk/save",
+        "save_button_label": "Save All .opf",
+        "item_url_prefix": f"{base}/ebooks",
+        "target_pane": "#ebook-detail-pane",
+        "toast": toast,
+    }
 
 
 @router.get("", response_class=HTMLResponse)
@@ -115,6 +158,136 @@ async def ebooks_list_fragment(
             "selected_item": selected_item,
             **detail_ctx,
         },
+    )
+
+
+@router.get("/bulk", response_class=HTMLResponse)
+async def ebook_bulk_form(
+    request: Request,
+    session: DbSession,
+    folder: Annotated[str, Query()],
+) -> HTMLResponse:
+    """Render bulk edit form for all ebooks in a top-level folder."""
+    items = await load_folder_items(session, ItemKind.EBOOK.value, folder)
+    if not items:
+        raise HTTPException(status_code=404, detail="Ebook folder not found")
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _ebook_bulk_context(request, folder, items),
+    )
+
+
+@router.post("/bulk/edit", response_class=HTMLResponse)
+async def ebook_bulk_edit(
+    request: Request,
+    session: DbSession,
+) -> HTMLResponse:
+    """Apply non-``*varies*`` field edits across all ebooks in a folder."""
+    form = await request.form()
+    folder = str(form.get("folder") or "")
+    items = await load_folder_items(session, ItemKind.EBOOK.value, folder)
+    if not items:
+        raise HTTPException(status_code=404, detail="Ebook folder not found")
+
+    updates = resolve_bulk_updates(form, EBOOK_BULK_FIELDS)
+    updated_count = 0
+    for item in items:
+        meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
+        changed = False
+        for field_name, new_val in updates.items():
+            if getattr(meta, field_name) != new_val:
+                setattr(meta, field_name, new_val)
+                if (
+                    field_name == "published_date"
+                    and isinstance(new_val, str)
+                    and len(new_val) >= 4
+                    and new_val[:4].isdigit()
+                ):
+                    meta.year = int(new_val[:4])
+                changed = True
+        if changed:
+            item.title = meta.title or item.title
+            item.year = meta.year
+            item.metadata_json = meta.model_dump_json()
+            item.state = ItemState.DIRTY.value
+            updated_count += 1
+    if updated_count:
+        await session.commit()
+
+    toast = (
+        f"Staged changes on {updated_count} of {len(items)} ebooks (dirty)."
+        if updated_count
+        else "No changes to apply."
+    )
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _ebook_bulk_context(request, folder, items, toast=toast),
+    )
+
+
+@router.post("/bulk/save", response_class=HTMLResponse)
+async def ebook_bulk_save(
+    request: Request,
+    session: DbSession,
+    folder: Annotated[str, Form()],
+) -> HTMLResponse:
+    """Write .opf sidecars for all ebooks in a folder."""
+    items = await load_folder_items(session, ItemKind.EBOOK.value, folder)
+    if not items:
+        raise HTTPException(status_code=404, detail="Ebook folder not found")
+
+    libs: dict[int, Library] = {}
+    cover_ids = set(
+        (
+            await session.execute(
+                select(Artwork.item_id).where(
+                    Artwork.type == ArtworkType.COVER.value,
+                    Artwork.item_id.in_([it.id for it in items]),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    saved_count = 0
+    for item in items:
+        library = libs.get(item.library_id)
+        if library is None:
+            library = await session.get(Library, item.library_id)
+            if library is None:
+                continue
+            libs[item.library_id] = library
+        root = await resolve_path(library.root_path)
+        epub_path = resolve_within_root(item.rel_path, root)
+        opf_path = epub_path.with_suffix(".opf")
+        unknown = None
+        if opf_path.is_file():
+            try:
+                unknown = read_opf_file(opf_path).unknown_elements
+            except Exception:
+                logger.warning(
+                    "Failed to read existing OPF; unknown elements not preserved",
+                    exc_info=True,
+                )
+                unknown = None
+        meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
+        write_opf(opf_path, meta, unknown_elements=unknown)
+        item.sidecar_mtime = opf_path.stat().st_mtime
+        item.state = ItemState.COMPLETE.value if item.id in cover_ids else ItemState.MATCHED.value
+        saved_count += 1
+    await session.commit()
+
+    return render_template(
+        request,
+        "partials/_bulk_edit.html",
+        _ebook_bulk_context(
+            request,
+            folder,
+            items,
+            toast=f"Saved {saved_count} .opf sidecars to disk.",
+        ),
     )
 
 
