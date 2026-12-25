@@ -68,6 +68,7 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
                     "publisher": "Chilton Books",
                     "description": "Desert planet epic.",
                     "categories": ["Science Fiction"],
+                    "infoLink": "https://books.google.com/books?id=gb-vol-1",
                     "industryIdentifiers": [{"type": "ISBN_13", "identifier": "9780441172719"}],
                     "imageLinks": {"thumbnail": "https://books.example.com/cover.png"},
                 },
@@ -199,6 +200,7 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
                 assert eb_meta.isbn == "9780441172719"
                 assert cm_meta.publisher == "Chilton Books"
                 assert cm_meta.writers == ["Frank Herbert"]
+                assert cm_meta.web == "https://books.google.com/books?id=gb-vol-1"
 
         asyncio.run(_verify_db())
 

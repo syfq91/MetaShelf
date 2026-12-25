@@ -153,6 +153,7 @@ class GoogleBooksProvider:
                 writers=authors,
                 summary=str(info.get("description") or ""),
                 genres=categories,
+                web=str(info.get("infoLink") or info.get("canonicalVolumeLink") or ""),
             )
         return EbookMetadata(
             title=str(info.get("title") or ""),
