@@ -148,10 +148,13 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
 
         ebook_id, comic_id = asyncio.run(_scan())
 
-        # Ebook modal + search + apply
+        # Ebook modal immediately searches Google Books
         r_modal = client.get(f"/ebooks/{ebook_id}/scrape")
         assert r_modal.status_code == 200
         assert "Search Google Books (Ebook)" in r_modal.text
+        assert "Frank Herbert" in r_modal.text
+        assert "9780441172719" in r_modal.text
+        assert gb_search_route.calls.last.request.url.params.get("key") == "test-gb-key"
 
         r_search = client.post(
             f"/ebooks/{ebook_id}/scrape/search",
@@ -170,11 +173,12 @@ def test_ebook_and_comic_google_books_search_and_apply(tmp_path: Path) -> None:
         assert "Applied Google Books metadata" in r_apply.text
         assert "Dune" in r_apply.text
 
-        # Comic modal + search + apply
+        # Comic modal immediately searches Google Books
         r_cmodal = client.get(f"/comics/{comic_id}/scrape")
         assert r_cmodal.status_code == 200
         assert "Search Google Books (Comic)" in r_cmodal.text
         assert 'value="Citrus 1"' in r_cmodal.text
+        assert "Dune" in r_cmodal.text
 
         r_csearch = client.post(
             f"/comics/{comic_id}/scrape/search",

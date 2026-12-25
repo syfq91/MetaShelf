@@ -4,8 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Folder-level bulk editing for Comics and Ebooks: clicking a group header opens a bulk editor for all items in the folder (the `▸`/`▾` chevron continues to toggle expand/collapse). Shared values display normally, differing fields show a `*varies*` dropdown with distinct existing values and a `Custom value...` input, untouched `*varies*` fields preserve each item's value, and **Save All ComicInfo XML** / **Save All .opf** writes sidecars for the entire folder.
+- **Manga / Reading Direction** (`<Manga>`) dropdown (`Unknown`, `No`, `Yes`, `YesAndRightToLeft`) in both the single comic detail editor and folder bulk edit form.
+- Comic scanner now recognizes `<name>-poster.jpg`, `<name>-poster.jpeg`, and `<name>-poster.png` sidecar covers before falling back to extracting CBZ page 1 as `<name>.jpg`.
+- Google Books comic fetches now save `infoLink` (falling back to `canonicalVolumeLink`) to `ComicMetadata.web`, which writes `<Web>` in `ComicInfo.xml`.
+
 ### Changed
+- Opening the **Search Google Books** modal for Comics or Ebooks now immediately executes the search using the prefilled metadata instead of requiring an extra click.
 - Code-quality audit cleanup: removed the dead pre-LAN auth subsystem (`User` table dropped via migration 0002, along with the write-only `item.scanned_at` column), deleted the unwired TheTVDB provider and wired fanart.tv into TV artwork filling (new Settings field), atomic job claiming with working cancellation, SQL-side scheduler library filtering and a self-restarting watcher, shared provider rate limiting with retry backoff, streamed/capped artwork downloads with per-hop redirect validation, logging at previously silent exception sites (ruff `BLE` now enforced), deduplicated reader/scanner/router helpers, `JobType`/`JobStatus` enums, and pagination (50/page infinite scroll) for the TV, music, ebooks and comics indexes.
+
+### Fixed
+- Added Alembic migration `0005_strip_unmatched_comic_series_tags` to strip stale trailing parenthetical/bracketed release tags (e.g. `(Digital) (danke-Empire)`) from previously scanned unmatched comic `series` values, preserving clean/embedded `ComicInfo.xml` titles and skipping tag-only strings.
 
 ## [0.1.0] - 2026-11-27
 

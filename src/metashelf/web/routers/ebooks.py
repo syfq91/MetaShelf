@@ -410,6 +410,26 @@ async def ebook_scrape_modal(
         raise HTTPException(status_code=404, detail="Ebook not found")
     meta = EbookMetadata.model_validate_json(item.metadata_json or "{}")
     base = request.app.state.settings.base_url.rstrip("/")
+    query_title = meta.title or item.title
+    query_author = meta.authors[0] if meta.authors else ""
+    query_isbn = meta.isbn
+    candidates = None
+    error: str | None = None
+    if query_title.strip() or query_isbn.strip():
+        provider = await get_google_books_provider(request, session)
+        try:
+            candidates = await provider.search(
+                "ebook",
+                SearchQuery(
+                    title=query_title.strip(),
+                    author=query_author.strip(),
+                    isbn=query_isbn.strip(),
+                ),
+            )
+            await session.commit()
+        except ProviderError as exc:
+            candidates = []
+            error = str(exc)
     return render_template(
         request,
         "partials/_googlebooks_modal.html",
@@ -419,11 +439,11 @@ async def ebook_scrape_modal(
             "apply_url": f"{base}/ebooks/{item.id}/scrape/apply",
             "target_pane": "#ebook-detail-pane",
             "show_isbn": True,
-            "query_title": meta.title or item.title,
-            "query_author": meta.authors[0] if meta.authors else "",
-            "query_isbn": meta.isbn,
-            "candidates": None,
-            "error": None,
+            "query_title": query_title,
+            "query_author": query_author,
+            "query_isbn": query_isbn,
+            "candidates": candidates,
+            "error": error,
         },
     )
 

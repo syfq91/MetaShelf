@@ -9,9 +9,9 @@ Self-hosted metadata manager for **movies**, **TV shows**, **music**, **ebooks (
   - **Movies & TV Shows:** Kodi-compatible NFO reader/writer (preserving unknown XML tags), TMDB and fanart.tv providers (fanart.tv supplies extra TV artwork from TVDB IDs).
   - **Music:** Artist/Album/Track NFOs, MusicBrainz + Cover Art Archive, and LRCLIB synced/plain lyrics (`.lrc`).
   - **Ebooks:** EPUB OPF/DC metadata + Open Library & Google Books providers.
-  - **Comics:** `ComicInfo.xml` sidecars + Comic Vine provider.
+  - **Comics:** `ComicInfo.xml` sidecars (including `<Manga>` reading direction and `<Web>` source URL), Comic Vine & Google Books providers, and sidecar cover linking (`<name>.jpg` / `<name>-poster.*`) with automatic CBZ page-1 extraction.
   - **Subtitles:** OpenSubtitles REST API v1 with movie file hashing and `.srt` sidecars.
-- **Web UI:** FastAPI + HTMX + Tailwind/DaisyUI two-pane library views, manual scrape modal, multi-select batch actions with dry-run diff preview, per-library settings, and settings export/import.
+- **Web UI:** FastAPI + HTMX + Tailwind/DaisyUI two-pane library views, instant-search Google Books modal for ebooks/comics, folder-level bulk editing with `*varies*` dropdowns and **Save All** sidecar writing, multi-select batch actions with dry-run diff preview, per-library settings, and settings export/import.
 - **Automation & CLI:** Cron-based scheduled rescans, optional filesystem watcher (`METASHELF_WATCH_ENABLED=true`), and `metashelf rebuild-index` CLI.
 - **Security & Observability:** Designed for local LAN or reverse-proxy deployments (no built-in login), library path traversal confinement, SSRF & Pillow artwork validation, structured JSON logging, `/healthz`, and `/metrics`.
 

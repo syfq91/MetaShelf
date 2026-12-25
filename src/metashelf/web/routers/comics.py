@@ -461,6 +461,20 @@ async def comic_scrape_modal(
     query_title = meta.series or meta.title or item.title
     if meta.volume is not None:
         query_title = f"{query_title} {meta.volume}".strip()
+    query_author = meta.writers[0] if meta.writers else ""
+    candidates = None
+    error: str | None = None
+    if query_title.strip():
+        provider = await get_google_books_provider(request, session)
+        try:
+            candidates = await provider.search(
+                "comic",
+                SearchQuery(title=query_title.strip(), author=query_author.strip()),
+            )
+            await session.commit()
+        except ProviderError as exc:
+            candidates = []
+            error = str(exc)
     return render_template(
         request,
         "partials/_googlebooks_modal.html",
@@ -471,10 +485,10 @@ async def comic_scrape_modal(
             "target_pane": "#comic-detail-pane",
             "show_isbn": False,
             "query_title": query_title,
-            "query_author": meta.writers[0] if meta.writers else "",
+            "query_author": query_author,
             "query_isbn": "",
-            "candidates": None,
-            "error": None,
+            "candidates": candidates,
+            "error": error,
         },
     )
 
