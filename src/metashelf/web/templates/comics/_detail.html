@@ -110,6 +110,15 @@
           <label class="text-xs opacity-70" for="comic-format">Format</label>
           <input id="comic-format" type="text" name="format" value="{{ meta.format }}" class="input input-bordered input-sm w-full" />
         </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs opacity-70" for="comic-manga">Manga / Reading Direction</label>
+          <select id="comic-manga" name="manga" class="select select-bordered select-sm w-full">
+            <option value="Unknown" {% if meta.manga.value == 'Unknown' %}selected{% endif %}>Unknown</option>
+            <option value="No" {% if meta.manga.value == 'No' %}selected{% endif %}>No (Left to Right)</option>
+            <option value="Yes" {% if meta.manga.value == 'Yes' %}selected{% endif %}>Yes (Manga)</option>
+            <option value="YesAndRightToLeft" {% if meta.manga.value == 'YesAndRightToLeft' %}selected{% endif %}>Yes &amp; Right to Left</option>
+          </select>
+        </div>
       </div>
       <div class="flex flex-col gap-1">
         <label class="text-xs opacity-70" for="comic-summary">Summary</label>

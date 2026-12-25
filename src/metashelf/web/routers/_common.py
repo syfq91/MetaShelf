@@ -24,8 +24,9 @@ class BulkFieldSpec:
 
     name: str
     label: str
-    kind: str = "text"  # "text" | "textarea" | "int" | "csv"
+    kind: str = "text"  # "text" | "textarea" | "int" | "csv" | "select"
     wide: bool = False
+    choices: tuple[tuple[str, str], ...] = ()
 
 
 def split_csv(raw: str) -> list[str]:
@@ -95,6 +96,7 @@ def build_bulk_fields[MetaT: BaseModel](
                     "label": spec.label,
                     "kind": spec.kind,
                     "wide": spec.wide,
+                    "choices": spec.choices,
                     "varies": False,
                     "value": uniform_val,
                     "options": [],
@@ -114,6 +116,7 @@ def build_bulk_fields[MetaT: BaseModel](
                     "label": spec.label,
                     "kind": spec.kind,
                     "wide": spec.wide,
+                    "choices": spec.choices,
                     "varies": True,
                     "value": "",
                     "options": options,

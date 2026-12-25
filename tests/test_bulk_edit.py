@@ -166,6 +166,7 @@ def test_comic_folder_bulk_edit_and_save(tmp_path: Path) -> None:
                 "year": "__VARIES__",
                 "publisher": "Seven Seas",
                 "writers": "__VARIES__",
+                "manga": "YesAndRightToLeft",
                 "story_arc": "__CUSTOM__",
                 "story_arc__custom": "Level Upper",
             },
@@ -205,6 +206,7 @@ def test_comic_folder_bulk_edit_and_save(tmp_path: Path) -> None:
         assert all(r[2].series == "A Certain Scientific Railgun" for r in rows)
         assert all(r[2].publisher == "Seven Seas" for r in rows)
         assert all(r[2].story_arc == "Level Upper" for r in rows)
+        assert all(r[2].manga.value == "YesAndRightToLeft" for r in rows)
 
         # Save all sidecars to disk
         r_save = client.post("/comics/bulk/save", data={"folder": "Railgun"})
@@ -215,6 +217,7 @@ def test_comic_folder_bulk_edit_and_save(tmp_path: Path) -> None:
         xml1 = (comics_dir / "Railgun" / "Railgun v01.xml").read_text(encoding="utf-8")
         assert "<Publisher>Seven Seas</Publisher>" in xml1
         assert "<StoryArc>Level Upper</StoryArc>" in xml1
+        assert "<Manga>YesAndRightToLeft</Manga>" in xml1
 
 
 def test_ebook_folder_bulk_edit_and_save(tmp_path: Path) -> None:

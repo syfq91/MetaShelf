@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import func, select
 
 from metashelf.db.models import Artwork, Item, Library
-from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState
+from metashelf.domain.models import ArtworkType, ComicMetadata, ItemKind, ItemState, Manga
 from metashelf.providers.base import ProviderError, SearchQuery
 from metashelf.readers.comicinfo_xml import read_comicinfo_file
 from metashelf.services.fs import resolve_path
@@ -37,6 +37,21 @@ router = APIRouter(prefix="/comics", tags=["comics"])
 
 PAGE_SIZE = 50
 
+MANGA_CHOICES: tuple[tuple[str, str], ...] = (
+    (Manga.UNKNOWN.value, "Unknown"),
+    (Manga.NO.value, "No (Left to Right)"),
+    (Manga.YES.value, "Yes (Manga)"),
+    (Manga.YES_AND_RIGHT_TO_LEFT.value, "Yes & Right to Left"),
+)
+
+
+def _parse_manga(raw: str) -> Manga:
+    try:
+        return Manga(raw.strip())
+    except ValueError:
+        return Manga.UNKNOWN
+
+
 COMIC_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
     BulkFieldSpec("series", "Series"),
     BulkFieldSpec("title", "Title"),
@@ -57,6 +72,7 @@ COMIC_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
     BulkFieldSpec("series_group", "Series Group"),
     BulkFieldSpec("language_iso", "Language (ISO)"),
     BulkFieldSpec("format", "Format"),
+    BulkFieldSpec("manga", "Manga / Reading Direction", kind="select", choices=MANGA_CHOICES),
     BulkFieldSpec("summary", "Summary", kind="textarea", wide=True),
     BulkFieldSpec("notes", "Notes", kind="textarea", wide=True),
 )
@@ -207,6 +223,8 @@ async def comic_bulk_edit(
         meta = ComicMetadata.model_validate_json(item.metadata_json or "{}")
         changed = False
         for field_name, new_val in updates.items():
+            if field_name == "manga" and isinstance(new_val, str):
+                new_val = _parse_manga(new_val)
             if getattr(meta, field_name) != new_val:
                 setattr(meta, field_name, new_val)
                 if field_name == "artists":
@@ -334,6 +352,7 @@ async def comic_edit(
     series_group: Annotated[str, Form()] = "",
     language_iso: Annotated[str, Form()] = "",
     comic_format: Annotated[str, Form(alias="format")] = "",
+    manga: Annotated[str, Form()] = Manga.UNKNOWN.value,
     summary: Annotated[str, Form()] = "",
     notes: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
@@ -362,6 +381,7 @@ async def comic_edit(
     meta.series_group = series_group.strip()
     meta.language_iso = language_iso.strip()
     meta.format = comic_format.strip()
+    meta.manga = _parse_manga(manga)
     meta.summary = summary.strip()
     meta.notes = notes.strip()
 
