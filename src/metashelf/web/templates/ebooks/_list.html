@@ -31,6 +31,7 @@
         <div id="ebook-group-{{ page }}-{{ group_id }}" class="{% if not ns.expanded %}hidden{% endif %} bg-base-200/30 border-t border-base-200">
           {% for item, meta in books %}
           <div data-tree-node
+               data-item-id="{{ item.id }}"
                tabindex="0"
                {% if selected_item and selected_item.id == item.id %}aria-current="true"{% endif %}
                class="pl-8 pr-3 py-1.5 hover:bg-base-200 cursor-pointer flex items-center gap-2 text-xs {% if selected_item and selected_item.id == item.id %}bg-primary text-primary-content font-medium{% endif %}"
@@ -39,10 +40,10 @@
                hx-swap="innerHTML"
                onclick="selectTreeNode('#ebook-list-pane', this)">
             {% if meta.series_index %}
-            <span class="font-mono text-[11px] opacity-75 flex-shrink-0">#{{ meta.series_index }}</span>
+            <span data-item-number class="font-mono text-[11px] opacity-75 flex-shrink-0">#{{ meta.series_index }}</span>
             {% endif %}
-            <span class="truncate flex-1">{{ meta.title or item.title }}</span>
-            <span class="w-1.5 h-1.5 rounded-full flex-shrink-0 {% if item.state == 'matched' %}bg-success{% elif item.state == 'dirty' %}bg-warning{% elif item.state == 'error' %}bg-error{% else %}bg-base-content/25{% endif %}"
+            <span data-item-title class="truncate flex-1">{{ meta.title or item.title }}</span>
+            <span data-item-state class="w-1.5 h-1.5 rounded-full flex-shrink-0 {% if item.state == 'matched' or item.state == 'complete' %}bg-success{% elif item.state == 'dirty' %}bg-warning{% elif item.state == 'error' %}bg-error{% else %}bg-base-content/25{% endif %}"
                   title="{{ item.state }}"></span>
           </div>
           {% endfor %}

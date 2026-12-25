@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 - Code-quality audit cleanup: removed the dead pre-LAN auth subsystem (`User` table dropped via migration 0002, along with the write-only `item.scanned_at` column), deleted the unwired TheTVDB provider and wired fanart.tv into TV artwork filling (new Settings field), atomic job claiming with working cancellation, SQL-side scheduler library filtering and a self-restarting watcher, shared provider rate limiting with retry backoff, streamed/capped artwork downloads with per-hop redirect validation, logging at previously silent exception sites (ruff `BLE` now enforced), deduplicated reader/scanner/router helpers, `JobType`/`JobStatus` enums, and pagination (50/page infinite scroll) for the TV, music, ebooks and comics indexes.
 
 ### Fixed
+- Single and bulk edits/saves/Google Books applies on Comics and Ebooks now emit `HX-Trigger: metashelf:items-updated` so the left list pane updates titles, issue/volume numbers, and state dots in place without losing scroll or expanded folder state.
+- Fixed the `complete` state dot in the Comics and Ebooks list panes to show `bg-success` instead of muted grey.
 - Added Alembic migration `0005_strip_unmatched_comic_series_tags` to strip stale trailing parenthetical/bracketed release tags (e.g. `(Digital) (danke-Empire)`) from previously scanned unmatched comic `series` values, preserving clean/embedded `ComicInfo.xml` titles and skipping tag-only strings.
 
 ## [0.1.0] - 2026-11-27

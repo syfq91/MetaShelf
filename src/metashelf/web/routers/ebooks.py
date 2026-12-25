@@ -21,6 +21,7 @@ from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
 from metashelf.web.routers._common import (
     BulkFieldSpec,
+    attach_items_updated_header,
     build_bulk_fields,
     detail_context,
     group_by_folder,
@@ -48,6 +49,18 @@ EBOOK_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
     BulkFieldSpec("subjects", "Subjects / Tags (comma-separated)", kind="csv", wide=True),
     BulkFieldSpec("description", "Description", kind="textarea", wide=True),
 )
+
+
+def _ebook_row_update(item: Item, meta: EbookMetadata | None = None) -> dict[str, object]:
+    resolved = meta or EbookMetadata.model_validate_json(item.metadata_json or "{}")
+    payload: dict[str, object] = {
+        "id": item.id,
+        "title": resolved.title or item.title,
+        "state": item.state,
+    }
+    if resolved.series_index:
+        payload["number"] = f"#{resolved.series_index}"
+    return payload
 
 
 def _ebook_bulk_context(
@@ -220,11 +233,12 @@ async def ebook_bulk_edit(
         if updated_count
         else "No changes to apply."
     )
-    return render_template(
+    resp = render_template(
         request,
         "partials/_bulk_edit.html",
         _ebook_bulk_context(request, folder, items, toast=toast),
     )
+    return attach_items_updated_header(resp, [_ebook_row_update(it) for it in items])
 
 
 @router.post("/bulk/save", response_class=HTMLResponse)
@@ -279,7 +293,7 @@ async def ebook_bulk_save(
         saved_count += 1
     await session.commit()
 
-    return render_template(
+    resp = render_template(
         request,
         "partials/_bulk_edit.html",
         _ebook_bulk_context(
@@ -289,6 +303,7 @@ async def ebook_bulk_save(
             toast=f"Saved {saved_count} .opf sidecars to disk.",
         ),
     )
+    return attach_items_updated_header(resp, [_ebook_row_update(it) for it in items])
 
 
 @router.get("/{item_id}", response_class=HTMLResponse)
@@ -346,7 +361,8 @@ async def ebook_edit(
     await session.commit()
 
     ctx = await detail_context(session, item, EbookMetadata, toast="Changes staged (dirty).")
-    return render_template(request, "ebooks/_detail.html", ctx)
+    resp = render_template(request, "ebooks/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_ebook_row_update(item, meta)])
 
 
 @router.post(
@@ -395,7 +411,8 @@ async def ebook_save(
     await session.commit()
 
     ctx = await detail_context(session, item, EbookMetadata, toast="Saved .opf sidecar to disk.")
-    return render_template(request, "ebooks/_detail.html", ctx)
+    resp = render_template(request, "ebooks/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_ebook_row_update(item, meta)])
 
 
 @router.get("/{item_id}/scrape", response_class=HTMLResponse)
@@ -559,7 +576,8 @@ async def ebook_scrape_apply(
         EbookMetadata,
         toast="Applied Google Books metadata. Click Save .opf to write.",
     )
-    return render_template(request, "ebooks/_detail.html", ctx)
+    resp = render_template(request, "ebooks/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_ebook_row_update(item, fetched)])
 
 
 @router.get("/{item_id}/artwork/{art_type}")

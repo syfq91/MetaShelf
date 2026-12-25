@@ -21,6 +21,7 @@ from metashelf.services.paths import resolve_within_root
 from metashelf.web.deps import DbSession
 from metashelf.web.routers._common import (
     BulkFieldSpec,
+    attach_items_updated_header,
     build_bulk_fields,
     detail_context,
     group_by_folder,
@@ -76,6 +77,16 @@ COMIC_BULK_FIELDS: tuple[BulkFieldSpec, ...] = (
     BulkFieldSpec("summary", "Summary", kind="textarea", wide=True),
     BulkFieldSpec("notes", "Notes", kind="textarea", wide=True),
 )
+
+
+def _comic_row_update(item: Item, meta: ComicMetadata | None = None) -> dict[str, object]:
+    resolved = meta or ComicMetadata.model_validate_json(item.metadata_json or "{}")
+    return {
+        "id": item.id,
+        "title": resolved.title or item.title,
+        "number": f"#{resolved.number or '?'}",
+        "state": item.state,
+    }
 
 
 def _comic_bulk_context(
@@ -244,11 +255,12 @@ async def comic_bulk_edit(
         if updated_count
         else "No changes to apply."
     )
-    return render_template(
+    resp = render_template(
         request,
         "partials/_bulk_edit.html",
         _comic_bulk_context(request, folder, items, toast=toast),
     )
+    return attach_items_updated_header(resp, [_comic_row_update(it) for it in items])
 
 
 @router.post("/bulk/save", response_class=HTMLResponse)
@@ -300,7 +312,7 @@ async def comic_bulk_save(
         saved_count += 1
     await session.commit()
 
-    return render_template(
+    resp = render_template(
         request,
         "partials/_bulk_edit.html",
         _comic_bulk_context(
@@ -310,6 +322,7 @@ async def comic_bulk_save(
             toast=f"Saved {saved_count} ComicInfo XML sidecars to disk.",
         ),
     )
+    return attach_items_updated_header(resp, [_comic_row_update(it) for it in items])
 
 
 @router.get("/{item_id}", response_class=HTMLResponse)
@@ -392,7 +405,8 @@ async def comic_edit(
     await session.commit()
 
     ctx = await detail_context(session, item, ComicMetadata, toast="Changes staged (dirty).")
-    return render_template(request, "comics/_detail.html", ctx)
+    resp = render_template(request, "comics/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_comic_row_update(item, meta)])
 
 
 @router.post(
@@ -443,7 +457,8 @@ async def comic_save(
     ctx = await detail_context(
         session, item, ComicMetadata, toast="Saved ComicInfo XML sidecar to disk."
     )
-    return render_template(request, "comics/_detail.html", ctx)
+    resp = render_template(request, "comics/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_comic_row_update(item, meta)])
 
 
 @router.get("/{item_id}/scrape", response_class=HTMLResponse)
@@ -600,7 +615,8 @@ async def comic_scrape_apply(
         ComicMetadata,
         toast="Applied Google Books metadata. Click Save ComicInfo XML to write.",
     )
-    return render_template(request, "comics/_detail.html", ctx)
+    resp = render_template(request, "comics/_detail.html", ctx)
+    return attach_items_updated_header(resp, [_comic_row_update(item, fetched)])
 
 
 @router.get("/{item_id}/artwork/{art_type}")

@@ -1,6 +1,7 @@
 """Tests for folder-level bulk editing on Comics and Ebooks."""
 
 import asyncio
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -173,6 +174,9 @@ def test_comic_folder_bulk_edit_and_save(tmp_path: Path) -> None:
         )
         assert r_edit.status_code == 200
         assert "Staged changes on 2 of 2 comics (dirty)." in r_edit.text
+        trigger = json.loads(r_edit.headers["HX-Trigger"])
+        assert len(trigger["metashelf:items-updated"]["items"]) == 2
+        assert all(u["state"] == "dirty" for u in trigger["metashelf:items-updated"]["items"])
         assert 'value="A Certain Scientific Railgun"' in r_edit.text
         assert 'value="Seven Seas"' in r_edit.text
         assert 'value="Level Upper"' in r_edit.text
@@ -212,6 +216,8 @@ def test_comic_folder_bulk_edit_and_save(tmp_path: Path) -> None:
         r_save = client.post("/comics/bulk/save", data={"folder": "Railgun"})
         assert r_save.status_code == 200
         assert "Saved 2 ComicInfo XML sidecars to disk." in r_save.text
+        save_items = json.loads(r_save.headers["HX-Trigger"])["metashelf:items-updated"]["items"]
+        assert all(u["state"] == "matched" for u in save_items)
         assert (comics_dir / "Railgun" / "Railgun v01.xml").is_file()
         assert (comics_dir / "Railgun" / "Railgun v02.xml").is_file()
         xml1 = (comics_dir / "Railgun" / "Railgun v01.xml").read_text(encoding="utf-8")
@@ -253,6 +259,9 @@ def test_ebook_folder_bulk_edit_and_save(tmp_path: Path) -> None:
         )
         assert r_edit.status_code == 200
         assert "Staged changes on 2 of 2 ebooks (dirty)." in r_edit.text
+        e_trigger = json.loads(r_edit.headers["HX-Trigger"])
+        assert len(e_trigger["metashelf:items-updated"]["items"]) == 2
+        assert all(u["state"] == "dirty" for u in e_trigger["metashelf:items-updated"]["items"])
 
         r_save = client.post("/ebooks/bulk/save", data={"folder": "Dune"})
         assert r_save.status_code == 200

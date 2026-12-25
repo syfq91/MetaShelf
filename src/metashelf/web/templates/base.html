@@ -176,6 +176,29 @@
         showToast("Could not reach MetaShelf. Check your connection and try again.", "error");
       });
 
+      document.body.addEventListener("metashelf:items-updated", function (evt) {
+        var updates = (evt.detail && evt.detail.items) || [];
+        function stateColor(state) {
+          if (state === "matched" || state === "complete") return "bg-success";
+          if (state === "dirty") return "bg-warning";
+          if (state === "error") return "bg-error";
+          return "bg-base-content/25";
+        }
+        updates.forEach(function (u) {
+          var row = document.querySelector('[data-item-id="' + u.id + '"]');
+          if (!row) return;
+          var titleEl = row.querySelector("[data-item-title]");
+          if (titleEl && u.title !== undefined) titleEl.textContent = u.title;
+          var numEl = row.querySelector("[data-item-number]");
+          if (numEl && u.number !== undefined) numEl.textContent = u.number;
+          var dotEl = row.querySelector("[data-item-state]");
+          if (dotEl && u.state !== undefined) {
+            dotEl.className = "w-1.5 h-1.5 rounded-full flex-shrink-0 " + stateColor(u.state);
+            dotEl.title = u.state;
+          }
+        });
+      });
+
       var lastModalTrigger = null;
       document.addEventListener("DOMContentLoaded", syncThemeButton);
       document.body.addEventListener("htmx:beforeRequest", function (evt) {

@@ -1,5 +1,6 @@
 """Shared helpers for media library routers (movies/TV/music/ebooks/comics)."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,13 @@ class BulkFieldSpec:
 def split_csv(raw: str) -> list[str]:
     """Split a comma-separated form value into trimmed non-empty parts."""
     return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def attach_items_updated_header(response: Any, updates: list[dict[str, Any]]) -> Any:
+    """Attach an ``HX-Trigger`` header so the left list pane updates in place."""
+    if updates:
+        response.headers["HX-Trigger"] = json.dumps({"metashelf:items-updated": {"items": updates}})
+    return response
 
 
 def _format_meta_field(meta: BaseModel, spec: BulkFieldSpec) -> str:
